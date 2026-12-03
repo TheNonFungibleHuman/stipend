@@ -108,6 +108,58 @@ try {
     ok('a failed section propagates its error', threw);
     ok('the lock is usable after a failure', next === 'ran', String(next));
   }
+
+  console.log('\nB. Spend lock');
+
+  const { withSpendLock } = await import('../lib/locks');
+
+  // B1 one agent's purchases never overlap
+  {
+    let active = 0;
+    let peak = 0;
+    const buy = () =>
+      withSpendLock('agent-a', async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await sleep(30);
+        active -= 1;
+      });
+    await Promise.all([buy(), buy(), buy()]);
+    ok('one agent never signs two purchases at once', peak === 1, `peak concurrency was ${peak}`);
+  }
+
+  // B2 different agents are not blocked by each other
+  {
+    let active = 0;
+    let peak = 0;
+    const buy = (agent: string) =>
+      withSpendLock(agent, async () => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await sleep(40);
+        active -= 1;
+      });
+    await Promise.all([buy('agent-b'), buy('agent-c')]);
+    ok('two different agents can buy in parallel', peak === 2, `peak concurrency was ${peak}`);
+  }
+
+  // B3 a failed settlement releases the lock
+  {
+    let threw = false;
+    try {
+      await withSpendLock('agent-d', async () => {
+        throw new Error('signing failed');
+      });
+    } catch {
+      threw = true;
+    }
+    const next = await Promise.race([
+      withSpendLock('agent-d', async () => 'ran'),
+      sleep(2000).then(() => 'stuck'),
+    ]);
+    ok('a failed settlement reports its error', threw);
+    ok('the agent can buy again after a failure', next === 'ran', String(next));
+  }
 } finally {
   process.chdir(originalCwd);
   rmSync(sandbox, { recursive: true, force: true });

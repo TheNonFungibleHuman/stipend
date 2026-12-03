@@ -204,6 +204,7 @@ The model key is server-only and worth protecting, so there are four layers:
 | **Paid by default** | Every model-backed call is a purchase. Abuse is not free, so the caps are the protection: $1.00 per call and $5.00 per day on the demo agent, enforced before the signature |
 | **Rate limits** | 60 model calls/hour per caller, 240 vendor calls/hour, counted in Redis so the budget is shared across serverless instances |
 | **Per-run cap** | At most 3 model calls in a run, so a loop cannot drain the key |
+| **One signature at a time** | A per-agent lock wraps the budget check and the signature, so two simultaneous purchases cannot both pass the same cap. An in-process queue covers one instance; a Redis lease covers several |
 
 There is deliberately **no topic screen**. An earlier version refused anything that was not market
 research; it produced false refusals for reasonable questions while adding nothing to cost control,

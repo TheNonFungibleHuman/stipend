@@ -14,7 +14,14 @@ const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API
 
 export const usingKv = Boolean(KV_URL && KV_TOKEN);
 
-async function kv(command: unknown[]): Promise<unknown> {
+/**
+ * One command against the Redis REST API, with retries.
+ *
+ * Exported because the spend lock needs primitives the document helpers do not
+ * use (`SET ... NX PX` to take a lease, and a compare-and-delete to give it
+ * back). Everything that touches the store still goes through this one place.
+ */
+export async function kvCommand(command: unknown[]): Promise<unknown> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 4; attempt += 1) {
     try {
@@ -39,6 +46,8 @@ async function kv(command: unknown[]): Promise<unknown> {
   }
   throw lastError instanceof Error ? lastError : new Error('store unavailable');
 }
+
+const kv = kvCommand;
 
 function fileFor(key: string): string {
   return path.join(DEVNET_DIR, `${key}.json`);
