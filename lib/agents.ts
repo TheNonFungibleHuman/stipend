@@ -184,14 +184,23 @@ export function publicKeyOf(record: AgentRecord): PublicKey {
 
 /** The vendor side resolves a caller from the token the agent presents. */
 export async function agentByToken(token: string): Promise<AgentRecord | undefined> {
-  if (!token.startsWith('stp_') || token.startsWith('stp_view_')) return undefined;
-  return (await allAgents()).find((agent) => agent.token === token);
+  // Shape first: a garbage token is rejected without a store read, so an
+  // unauthenticated caller cannot turn every request into a database hit.
+  if (!/^stp_[A-Za-z0-9_-]{20,}$/.test(token) || token.startsWith('stp_view_')) return undefined;
+  const found = (await allAgents()).find((agent) => agent.token === token);
+  if (found) return found;
+  // A miss is not proof of absence: another instance may have created this agent
+  // after this process cached the list, which made a fresh agent's key 403 until
+  // something else repopulated the cache.
+  return (await refreshAgents()).find((agent) => agent.token === token);
 }
 
 /** A view token opens exactly one dashboard and can do nothing else. */
 export async function agentByViewToken(token: string): Promise<AgentRecord | undefined> {
-  if (!token.startsWith('stp_view_')) return undefined;
-  return (await allAgents()).find((agent) => agent.viewToken === token);
+  if (!/^stp_view_[A-Za-z0-9_-]{16,}$/.test(token)) return undefined;
+  const found = (await allAgents()).find((agent) => agent.viewToken === token);
+  if (found) return found;
+  return (await refreshAgents()).find((agent) => agent.viewToken === token);
 }
 
 /**

@@ -55,7 +55,7 @@ weaker guarantee than a local one, because the money moves on chain either way.
 
 ### If your client only speaks stdio
 
-A single-file, dependency-free server is published alongside the app:
+A single-file, dependency-free bridge is published alongside the app:
 
 ```bash
 curl -fsSL https://stipend-delta.vercel.app/stipend-mcp.mjs -o stipend-mcp.mjs
@@ -69,13 +69,16 @@ curl -fsSL https://stipend-delta.vercel.app/stipend-mcp.mjs -o stipend-mcp.mjs
       "args": ["/absolute/path/to/stipend-mcp.mjs"],
       "env": {
         "STIPEND_URL": "https://stipend-delta.vercel.app",
-        "STIPEND_AGENT_ID": "<agent id>",
         "STIPEND_AGENT_TOKEN": "<stp_...>"
       }
     }
   }
 }
 ```
+
+It forwards the same JSON-RPC messages to `/api/mcp`, so both transports expose identical tools, prices and
+wording. `STIPEND_AGENT_ID` is still accepted for compatibility with older configs, but the token already
+identifies the agent, so it is not required.
 
 ### Or: give your agent the prompt
 
@@ -85,13 +88,16 @@ itself. That is the intended path for a non-technical operator.
 ## Verify it yourself
 
 ```bash
-node tools/mcp-smoke.mjs
+pnpm mcp:verify                  # protocol matrix and fault injection, no devnet, no spend
+pnpm mcp:verify:live             # same, plus the hosted route on 127.0.0.1:4310
+node tools/mcp-smoke.mjs         # stdio transport, two real purchases
+node tools/mcp-http-check.mjs    # hosted transport, one real purchase
 ```
 
-It spawns the server exactly as a client would, sends `initialize`, `notifications/initialized`,
-`tools/list`, then `agent_status`, `buy_signals` and `buy_notes` — the last two make real devnet
-purchases. Expected output includes `written by DeepSeek V4.1 Flash` and an explorer link per
-purchase.
+The first is the one that must stay green. It drives the tool layer through every error the vendors,
+the wallet service and the network can produce, and asserts that a crash, a hang, a leaked internal
+error or a mislabelled refusal fails the run. The other two spend devnet `dUSD` and prove the whole
+chain still settles.
 
 ## Does it work on devnet?
 

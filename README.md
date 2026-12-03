@@ -109,10 +109,14 @@ There are two kinds of agent, and the console behaves differently for each.
 | Command | What it does |
 | --- | --- |
 | `pnpm typecheck` | TypeScript, no emit |
+| `pnpm verify` | typecheck plus the MCP conformance sweep (no devnet, no spend) |
+| `pnpm mcp:verify` | the MCP protocol and fault-injection matrix on its own |
+| `pnpm mcp:verify:live` | the same sweep plus the hosted route, with the app running |
 | `pnpm build` | production build |
 | `pnpm smoke` | one real transfer + memo on devnet, outside the UI |
-| `node tools/mcp-smoke.mjs` | spawns the MCP server and makes two real purchases |
-| `node tools/gate-check.mts` | what the vendors accept, and what they refuse |
+| `node tools/mcp-smoke.mjs` | stdio transport, two real purchases |
+| `node tools/mcp-http-check.mjs` | hosted transport, one real purchase |
+| `npx tsx tools/gate-check.mts` | what the vendor guard accepts, and what it refuses |
 
 ---
 
@@ -129,20 +133,19 @@ A card processor would charge **$0.91** to collect that $0.18. Solana charges ab
 
 ## Connect your own agent
 
-The MCP server (`mcp/stipend-mcp.mjs`) is one dependency-free file exposing `agent_status`,
-`buy_signals`, `buy_notes` and `buy_brief`. The console prints a pre-filled prompt you can paste into
-Claude Code, Cursor, opencode or any tool-capable agent, and it configures itself:
+The four tools are a remote MCP server on the deployment itself, at `/api/mcp`, so there is nothing to
+download: register the URL with the agent's owner token and the tools appear. A dependency-free stdio
+bridge ships for clients that cannot speak HTTP (`mcp/stipend-mcp.mjs`), and it exposes the same
+tools, prices and wording because it forwards to the same endpoint. The console prints a pre-filled
+prompt you can paste into Claude Code, Cursor, opencode or any tool-capable agent:
 
 ```json
 {
   "mcpServers": {
     "stipend": {
-      "command": "node",
-      "args": ["/path/to/stipend-mcp.mjs"],
-      "env": {
-        "STIPEND_URL": "https://stipend-delta.vercel.app",
-        "STIPEND_AGENT_ID": "<agent id>",
-        "STIPEND_AGENT_TOKEN": "<owner key>"
+      "url": "https://stipend-delta.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <owner token>"
       }
     }
   }
@@ -216,9 +219,10 @@ lib/
   verify.ts                    reads the chain, checks the payee's balance actually grew
   guard.ts                     rate limits and per-caller identity
   persist.ts                   storage seam: Upstash Redis when configured, files otherwise
+  mcp.ts                       the MCP tool layer both transports share
   vendors/signals.ts           live signal fetch with a labelled cached fallback
   agents.ts                    agent records: keypair, two tokens, policy
-mcp/stipend-mcp.mjs            MCP tool server
+mcp/stipend-mcp.mjs            MCP stdio bridge: forwards JSON-RPC to /api/mcp
 docs7/                         the public docs site source (Docs7)
 ```
 

@@ -10,6 +10,15 @@ export interface LlmResult {
   ms: number;
 }
 
+/**
+ * A paid step runs inside a request that also signs and verifies a transaction,
+ * and the host kills the function at 60s. The model therefore gets a bounded
+ * slice: on a timeout the deterministic engine answers instead of the whole
+ * purchase being cut off mid-stream with no reply to the calling agent.
+ */
+const MODEL_TIMEOUT_MS = 25_000;
+const MODEL_BUDGET_MS = 30_000;
+
 interface ProviderConfig {
   name: string;
   key: string;
@@ -49,7 +58,7 @@ function provider(): ProviderConfig | null {
               { role: 'user', content: user },
             ],
           }),
-          signal: AbortSignal.timeout(90_000),
+          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         });
         if (!response.ok) throw new Error(`deepseek ${response.status}`);
         const json = (await response.json()) as {
@@ -84,7 +93,7 @@ function provider(): ProviderConfig | null {
               { role: 'user', content: user },
             ],
           }),
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         });
         if (!response.ok) throw new Error(`openai ${response.status}`);
         const json = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -113,7 +122,7 @@ function provider(): ProviderConfig | null {
             system,
             messages: [{ role: 'user', content: user }],
           }),
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         });
         if (!response.ok) throw new Error(`anthropic ${response.status}`);
         const json = (await response.json()) as { content?: Array<{ text?: string }> };
@@ -169,6 +178,10 @@ export async function complete(args: {
   // A dropped connection should not silently downgrade a paid step. One retry
   // covers the transient case; anything persistent is reported in the note.
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    if (Date.now() - started > MODEL_BUDGET_MS) {
+      lastError = `model did not answer within ${Math.round(MODEL_BUDGET_MS / 1000)}s`;
+      return null;
+    }
     try {
       const text = await config.call({
         system: args.system,
@@ -198,8 +211,10 @@ export async function complete(args: {
       };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
-      const transient = /fetch failed|ECONNRESET|timeout|aborted|socket/i.test(lastError);
-      if (!transient || attempt === 2) return null;
+      // Retry a dropped connection, not a timeout: a timeout already spent the
+      // budget, and retrying it is how one slow model call becomes a dead run.
+      const droppedConnection = /fetch failed|ECONNRESET|socket|EAI_AGAIN|ENOTFOUND|ECONNREFUSED/i.test(lastError);
+      if (!droppedConnection || attempt === 2) return null;
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
   }

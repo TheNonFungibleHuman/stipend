@@ -10,6 +10,9 @@
     "build": "next build",
     "start": "next start -p 4310",
     "typecheck": "tsc --noEmit",
+    "mcp:verify": "tsx tools/mcp-verify.mts",
+    "mcp:verify:live": "tsx tools/mcp-verify.mts --http",
+    "verify": "pnpm typecheck && tsx tools/mcp-verify.mts",
     "smoke": "tsx tools/smoke.ts"
   },
   "dependencies": {

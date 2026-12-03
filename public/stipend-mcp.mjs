@@ -1,321 +1,254 @@
 #!/usr/bin/env node
 /**
- * Stipend MCP server.
+ * Stipend MCP server, stdio transport.
  *
- * Lets an existing agent — Claude Code, Cursor, opencode, antigravity, anything
- * that speaks Model Context Protocol — buy Stipend's paid services as tools.
- * The 402 → authorize → retry handshake happens in here, so the calling agent
- * just sees a normal tool result.
+ * A bridge, not a second implementation. It forwards each JSON-RPC message to
+ * the hosted endpoint at `${STIPEND_URL}/api/mcp` and writes the reply back on
+ * stdout. The tool logic lives in one place (the app), so this file cannot drift
+ * from the hosted server or disagree about a price, a tool name or an error.
  *
  * env:
  *   STIPEND_URL           default http://127.0.0.1:4310 (hosted: https://stipend-delta.vercel.app)
- *   STIPEND_AGENT_ID      the agent id from the console
- *   STIPEND_AGENT_TOKEN   that agent's API token
+ *   STIPEND_AGENT_TOKEN   that agent's owner token, sent as a bearer token
+ *   STIPEND_AGENT_ID      accepted for compatibility with older configs; the
+ *                         token already identifies the agent, so it is not used
  *
- * transport: stdio, newline-delimited JSON-RPC (Content-Length framing is also
- * accepted, because a few clients still send it).
+ * transport: newline-delimited JSON-RPC (the MCP stdio framing). Content-Length
+ * framing is also understood, because some wrappers reuse it, and the parser
+ * tolerates extra headers instead of dying on them.
  */
-import { createInterface } from 'node:readline';
-
-const BASE = (process.env.STIPEND_URL ?? 'http://127.0.0.1:4310').replace(/\/$/, '');
-const AGENT_ID = process.env.STIPEND_AGENT_ID ?? '';
-const TOKEN = process.env.STIPEND_AGENT_TOKEN ?? '';
-const PROTOCOL = '2024-11-05';
-
-const usd = (base) => `$${(base / 1_000_000).toFixed(2)}`;
-const explorer = (signature) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
+const BASE = (process.env.STIPEND_URL ?? 'http://127.0.0.1:4310').replace(/\/+$/, '');
+const ENDPOINT = `${BASE}/api/mcp`;
+const TOKEN = (process.env.STIPEND_AGENT_TOKEN ?? '').trim();
+const TIMEOUT_MS = 90_000;
+const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ transport */
 
 let buffer = '';
+let pending = 0;
+let closing = false;
+let stdoutBroken = false;
+const inflight = new Set();
 
-function send(message) {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
+process.stdout.on('error', () => {
+  // The client went away. There is nowhere left to write a reply. Drop in-flight
+  // work and close stdin, then let Node drain and exit on its own: calling
+  // process.exit() while libuv is closing these handles aborts on Windows.
+  stdoutBroken = true;
+  closing = true;
+  for (const controller of inflight) {
+    try {
+      controller.abort();
+    } catch {
+      /* already settled */
+    }
+  }
+  inflight.clear();
+  try {
+    stdin.pause();
+    stdin.destroy();
+  } catch {
+    /* already closed */
+  }
+});
+
+function writeLine(line) {
+  if (stdoutBroken) return;
+  try {
+    process.stdout.write(`${line}\n`);
+  } catch {
+    stdoutBroken = true;
+  }
+}
+
+function logStderr(message) {
+  try {
+    process.stderr.write(`[stipend-mcp] ${message}\n`);
+  } catch {
+    /* stderr is gone too; nothing useful left to do */
+  }
 }
 
 function reply(id, result) {
   if (id === undefined || id === null) return;
-  send({ jsonrpc: '2.0', id, result });
+  writeLine(JSON.stringify({ jsonrpc: '2.0', id, result }));
 }
 
-function fail(id, code, message) {
+function fail(id, message, code = -32603) {
   if (id === undefined || id === null) return;
-  send({ jsonrpc: '2.0', id, error: { code, message } });
+  writeLine(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }));
 }
 
-function consume() {
-  // Content-Length framed message?
-  if (buffer.startsWith('Content-Length:')) {
-    const headerEnd = buffer.indexOf('\r\n\r\n');
-    if (headerEnd === -1) return;
-    const length = Number(buffer.slice(0, headerEnd).split(':')[1]);
-    const start = headerEnd + 4;
-    if (buffer.length < start + length) return;
-    const body = buffer.slice(start, start + length);
-    buffer = buffer.slice(start + length);
-    handle(body);
-    consume();
+function friendlyTransportError(error) {
+  if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+    return `Stipend did not answer within ${Math.round(TIMEOUT_MS / 1000)}s at ${ENDPOINT}. The purchase may still be settling; check the console before retrying.`;
+  }
+  const reason = error?.cause?.code || error?.message || String(error);
+  return (
+    `could not reach Stipend at ${ENDPOINT} (${reason}). ` +
+    'Start the app with "pnpm start" and keep it running, or point STIPEND_URL at your deployment.'
+  );
+}
+
+/** Forward one message. A request gets an answer; a notification does not. */
+function forward(message) {
+  const id = message && typeof message === 'object' ? message.id : undefined;
+  const isRequest = id !== undefined && id !== null;
+  pending += 1;
+
+  const headers = {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+  };
+  if (TOKEN) headers.authorization = `Bearer ${TOKEN}`;
+
+  const controller = new AbortController();
+  inflight.add(controller);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  fetch(ENDPOINT, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(message),
+    signal: controller.signal,
+  })
+    .then(async (response) => {
+      const body = await response.text();
+      if (response.status === 202 || !body.trim()) {
+        if (isRequest && response.status !== 202) {
+          fail(id, `Stipend returned an empty response (HTTP ${response.status}).`);
+        }
+        return;
+      }
+      const trimmed = body.trim();
+      if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+        // A proxy or an error page, not JSON-RPC. Say so in the protocol.
+        if (isRequest) {
+          fail(
+            id,
+            `Stipend returned a non-JSON response (HTTP ${response.status}): ${trimmed.slice(0, 200)}`,
+          );
+        } else {
+          logStderr(`non-JSON response for notification (HTTP ${response.status})`);
+        }
+        return;
+      }
+      writeLine(trimmed);
+    })
+    .catch((error) => {
+      if (isRequest) fail(id, friendlyTransportError(error));
+      else logStderr(friendlyTransportError(error));
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      inflight.delete(controller);
+      pending -= 1;
+      maybeExit();
+    });
+}
+
+function handle(payload) {
+  let message;
+  try {
+    message = JSON.parse(payload);
+  } catch {
+    logStderr('ignored a message that was not JSON');
     return;
   }
+  if (message === null || typeof message !== 'object') {
+    logStderr('ignored a message that was not a JSON object');
+    return;
+  }
+  if (Array.isArray(message)) {
+    // JSON-RPC batch (older protocol revisions allow it). Forward whole.
+    forward(message);
+    return;
+  }
+  forward(message);
+}
 
-  // Newline-delimited.
-  let index;
-  while ((index = buffer.indexOf('\n')) !== -1) {
-    const line = buffer.slice(0, index).trim();
-    buffer = buffer.slice(index + 1);
+/**
+ * Non-recursive parser for both framings. Never throws and never loops on a
+ * buffer it cannot advance, which is what the old recursive version did.
+ */
+function consume() {
+  while (buffer.length > 0) {
+    if (/^content-length:/i.test(buffer)) {
+      const crlf = buffer.indexOf('\r\n\r\n');
+      const lf = buffer.indexOf('\n\n');
+      let headerEnd;
+      let separator;
+      if (crlf !== -1 && (lf === -1 || crlf < lf)) {
+        headerEnd = crlf;
+        separator = 4;
+      } else if (lf !== -1) {
+        headerEnd = lf;
+        separator = 2;
+      } else {
+        if (buffer.length > 16_384) buffer = '';
+        return;
+      }
+      const headers = buffer.slice(0, headerEnd);
+      const match = /content-length:\s*(\d+)/i.exec(headers);
+      buffer = buffer.slice(headerEnd + separator);
+      if (!match) continue;
+      const length = Number(match[1]);
+      if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_MESSAGE_BYTES) {
+        logStderr(`ignored a frame with an unusable content-length`);
+        continue;
+      }
+      if (buffer.length < length) return;
+      const body = buffer.slice(0, length);
+      buffer = buffer.slice(length);
+      handle(body);
+      continue;
+    }
+
+    const newline = buffer.indexOf('\n');
+    if (newline === -1) {
+      if (buffer.length > MAX_MESSAGE_BYTES) buffer = '';
+      return;
+    }
+    const line = buffer.slice(0, newline).trim();
+    buffer = buffer.slice(newline + 1);
     if (line) handle(line);
   }
 }
 
-function handle(line) {
-  let message;
-  try {
-    message = JSON.parse(line);
-  } catch {
-    return;
-  }
-  void dispatch(message);
+function maybeExit() {
+  if (!closing || pending > 0) return;
+  // A broken stdout has already closed stdin; the loop drains to a clean zero.
+  if (stdoutBroken) return;
+  // Deferred so an exit requested from inside a stream callback runs after
+  // libuv has finished closing that handle.
+  setImmediate(() => process.exit(0));
 }
 
-/* --------------------------------------------------------------------- wallet */
-
-async function api(path, body, extraHeaders = {}) {
-  const headers = { 'content-type': 'application/json' };
-  if (TOKEN) headers['x-agent-token'] = TOKEN;
-  Object.assign(headers, extraHeaders);
-  try {
-    const response = await fetch(`${BASE}${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
-    });
-    const text = await response.text();
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = { raw: text.slice(0, 400) };
-    }
-    return { ok: response.ok, status: response.status, data: json };
-  } catch (error) {
-    return { ok: false, status: 0, data: { error: `could not reach Stipend at ${BASE}: ${error.message}` } };
-  }
-}
-
-function configError() {
-  if (!AGENT_ID) return 'STIPEND_AGENT_ID is not set.';
-  if (!TOKEN) return 'STIPEND_AGENT_TOKEN is not set.';
-  return null;
-}
-
-/**
- * The whole point: ask, get a 402, ask the wallet service to authorise it
- * against the caps, retry with proof. The caller never sees the handshake.
- */
-async function buy(serviceId, body) {
-  const problem = configError();
-  if (problem) return { ok: false, detail: problem };
-
-  const ask = await api(`/api/paid/${serviceId}`, body);
-  if (ask.status !== 402) {
-    return { ok: ask.ok, data: ask.data, price: null, receipt: null, detail: ask.ok ? null : `vendor returned ${ask.status}` };
-  }
-
-  const quote = ask.data.accepts;
-  const auth = await api(`/api/agents/${AGENT_ID}/authorize`, { serviceId: quote.serviceId, query: body.query });
-  if (!auth.ok) {
-    const reason = auth.data?.reason ?? auth.data?.error ?? `authorize returned ${auth.status}`;
-    return { ok: false, refused: true, detail: `refused by policy: ${reason}`, price: quote.price };
-  }
-
-  const paid = await api(`/api/paid/${serviceId}`, body, { 'x-payment': auth.data.header });
-  if (!paid.ok) {
-    return {
-      ok: false,
-      detail: `vendor rejected the payment (${paid.status}): ${paid.data?.error ?? 'unknown'}`,
-      price: quote.price,
-      receipt: { signature: auth.data.signature },
-    };
-  }
-
-  return {
-    ok: true,
-    data: paid.data,
-    price: quote.price,
-    receipt: { signature: auth.data.signature, settleMs: auth.data.settleMs },
-  };
-}
-
-function receiptLine(result) {
-  if (!result.receipt?.signature) return '';
-  const settle = result.receipt.settleMs ? `, settled in ${result.receipt.settleMs}ms` : '';
-  return `\n\n— paid ${usd(result.price ?? 0)}${settle}\n  ${explorer(result.receipt.signature)}`;
-}
-
-/* ---------------------------------------------------------------------- tools */
-
-const TOOLS = [
-  {
-    name: 'agent_status',
-    description:
-      'Check this agent\'s wallet: balance, per-call cap, daily budget, how much is left today, and the price of each service. Call this before buying if you are unsure whether you can afford a purchase.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'buy_signals',
-    description:
-      'Buy live public discussion (Hacker News) about a topic. Costs about $0.04 from the agent wallet. Returns real, current threads with points and dates. Use this when you need to know what people are actually saying rather than what a model remembers.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The topic to search for, e.g. "usage-based pricing for developer tools".' },
-      },
-      required: ['query'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'buy_notes',
-    description:
-      'Buy a short set of decision-grade notes distilled from live discussion. Costs about $0.06. Pass the same query you used for buy_signals to reuse what was already bought.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The question the notes should answer.' },
-      },
-      required: ['query'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'buy_brief',
-    description:
-      'Buy a one-page memo that opens with a recommendation, then the reasoning, then the risk. Costs about $0.08. Use it when the user asked for a written recommendation, not raw notes.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The goal the memo should address.' },
-      },
-      required: ['query'],
-      additionalProperties: false,
-    },
-  },
-];
-
-// Remember what was bought so a follow-up step reuses it instead of re-fetching.
-let lastSignals = null;
-let lastNotes = null;
-
-async function callTool(name, args) {
-  if (name === 'agent_status') {
-    const problem = configError();
-    if (problem) return { content: [{ type: 'text', text: problem }], isError: true };
-    const status = await api(`/api/agents/${AGENT_ID}/status`);
-    if (!status.ok) {
-      return { content: [{ type: 'text', text: `could not read agent status: ${status.data?.error ?? status.status}` }], isError: true };
-    }
-    const s = status.data;
-    const lines = [
-      `agent ${s.agent.name} (${s.agent.id})`,
-      `balance ${usd(s.agent.balance)} dUSD · spent today ${usd(s.spentToday)} of ${usd(s.agent.policy.dailyCap)}`,
-      `per-call cap ${usd(s.agent.policy.perCallCap)} · ${s.callsLeft} calls left at cap`,
-      `allowlist: ${s.agent.policy.allowlist.length ? s.agent.policy.allowlist.join(', ') : 'any vendor'}`,
-      '',
-      'services:',
-      ...s.services.map((service) => `  ${service.name} — ${usd(service.price)} — ${service.blurb}`),
-    ];
-    return { content: [{ type: 'text', text: lines.join('\n') }] };
-  }
-
-  if (name === 'buy_signals') {
-    const result = await buy('market-intel', { query: String(args?.query ?? '').slice(0, 300) });
-    if (!result.ok) return { content: [{ type: 'text', text: result.detail }], isError: true };
-    lastSignals = result.data.output;
-    const signals = result.data.output?.signals ?? [];
-    const header = `${signals.length} live signals (${result.data.output?.source ?? 'live'}) for "${args?.query ?? ''}" — ${result.data.note ?? ''}`;
-    const body = signals
-      .map((signal, index) => `${index + 1}. ${signal.title} — ${signal.points} pts, ${signal.comments} comments (${signal.date})\n   ${signal.discussion}`)
-      .join('\n');
-    return { content: [{ type: 'text', text: `${header}\n\n${body}${receiptLine(result)}` }] };
-  }
-
-  if (name === 'buy_notes') {
-    const result = await buy('summarize', {
-      query: String(args?.query ?? '').slice(0, 300),
-      context: lastSignals ?? null,
-    });
-    if (!result.ok) return { content: [{ type: 'text', text: result.detail }], isError: true };
-    lastNotes = result.data.output;
-    const notes = result.data.output?.notes ?? [];
-    const engine = result.data.engine === 'model' ? `written by ${result.data.model}` : 'computed deterministically';
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `${notes.length} notes (${engine}):\n\n${notes.map((note, index) => `${index + 1}. ${note}`).join('\n')}${receiptLine(result)}`,
-        },
-      ],
-    };
-  }
-
-  if (name === 'buy_brief') {
-    const result = await buy('brief-writer', {
-      query: String(args?.query ?? '').slice(0, 300),
-      context: lastNotes ?? lastSignals ?? null,
-    });
-    if (!result.ok) return { content: [{ type: 'text', text: result.detail }], isError: true };
-    const engine = result.data.engine === 'model' ? `written by ${result.data.model}` : 'computed deterministically';
-    return {
-      content: [{ type: 'text', text: `memo (${engine}):\n\n${result.data.output?.memo ?? ''}${receiptLine(result)}` }],
-    };
-  }
-
-  return { content: [{ type: 'text', text: `unknown tool: ${name}` }], isError: true };
-}
-
-/* ---------------------------------------------------------------- dispatcher */
-
-async function dispatch(message) {
-  const { id, method, params } = message ?? {};
-
-  if (method === 'initialize') {
-    reply(id, {
-      protocolVersion: params?.protocolVersion ?? PROTOCOL,
-      capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: 'stipend', version: '0.1.0' },
-    });
-    return;
-  }
-
-  if (method === 'notifications/initialized' || method === 'initialized') return;
-  if (method === 'ping') {
-    reply(id, {});
-    return;
-  }
-  if (method === 'tools/list') {
-    reply(id, { tools: TOOLS });
-    return;
-  }
-  if (method === 'tools/call') {
-    const name = params?.name;
-    try {
-      reply(id, await callTool(name, params?.arguments ?? {}));
-    } catch (error) {
-      fail(id, -32603, error instanceof Error ? error.message : String(error));
-    }
-    return;
-  }
-
-  fail(id, -32601, `method not found: ${method}`);
-}
+/* -------------------------------------------------------------------- process */
 
 const stdin = process.stdin;
 stdin.setEncoding('utf8');
-if (typeof createInterface === 'function') {
-  stdin.on('data', (chunk) => {
-    buffer += chunk;
-    consume();
-  });
-}
-stdin.on('end', () => process.exit(0));
+stdin.on('data', (chunk) => {
+  buffer += chunk;
+  consume();
+});
+stdin.on('end', () => {
+  // The client is done sending. Let in-flight purchases finish so their replies
+  // are not truncated, then exit.
+  closing = true;
+  maybeExit();
+});
+stdin.on('error', () => {
+  closing = true;
+  maybeExit();
+});
+
+process.on('unhandledRejection', (error) => {
+  logStderr(`unhandled rejection: ${error instanceof Error ? error.message : String(error)}`);
+});
+process.on('uncaughtException', (error) => {
+  // Stay alive: killing the server loses every later call. Log it so the bug is
+  // still visible in the client's stderr capture.
+  logStderr(`uncaught exception: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+});

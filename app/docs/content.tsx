@@ -191,39 +191,31 @@ Brief Writer    a one-page memo                            $0.08`)}
           <><strong>Owner key</strong> (stp_…) — the agent presents it to spend; it also opens your console with full control. Keep it private.</>,
           <><strong>View key</strong> (stp_view_…) — opens the same console read-only. Safe to share: it cannot spend, edit limits, or reveal the owner key.</>,
         ])}
-        {h('Option 1 — paste a prompt (recommended)')}
+        {h('Option 1 — point your agent at the MCP endpoint (recommended)')}
         {p(
-          'The console prints a prompt pre-filled with your keys. Give it to any tool-capable agent and it configures the MCP server itself:',
+          'The tools are a remote MCP server on the deployment itself, so there is nothing to download. Register the URL with your agent key:',
         )}
-        {code(`Add a tool server called "stipend" to my MCP configuration.
-
-Transport: stdio
-Command: node
-Args: ["/path/to/mcp/stipend-mcp.mjs"]
-Environment:
-  STIPEND_URL=https://stipend-delta.vercel.app
-  STIPEND_AGENT_ID=<your agent id>
-  STIPEND_AGENT_TOKEN=<your owner key>
+        {code(`URL:    https://stipend-delta.vercel.app/api/mcp
+Header: Authorization: Bearer <your owner key>
 
 It provides four tools: agent_status, buy_signals, buy_notes, buy_brief.
 Call agent_status first when you are unsure about budget. If a call is refused,
 do not retry it — report the refusal reason instead.`)}
-        {h('Option 2 — MCP config')}
+        {h('Option 2 — if your client only speaks stdio')}
         {code(`{
   "mcpServers": {
     "stipend": {
       "command": "node",
-      "args": ["/path/to/mcp/stipend-mcp.mjs"],
+      "args": ["/absolute/path/to/stipend-mcp.mjs"],
       "env": {
         "STIPEND_URL": "https://stipend-delta.vercel.app",
-        "STIPEND_AGENT_ID": "<your agent id>",
         "STIPEND_AGENT_TOKEN": "<your owner key>"
       }
     }
   }
 }`)}
         {p(
-          'The server is one dependency-free file. It makes no network calls except to the deployment URL and holds no key material of its own.',
+          'Download that file from the deployment at /stipend-mcp.mjs. It is a bridge: it forwards the same JSON-RPC messages to the endpoint above, so both transports offer identical tools. It holds no key material of its own.',
         )}
         {h('Option 3 — raw HTTP')}
         {code(`// 1 · ask; a 402 comes back with a price

@@ -1,10 +1,19 @@
 /**
  * Exercises the hosted MCP endpoint the way a real client does:
- * initialize → tools/list → tools/call.
+ * initialize → tools/list → tools/call. Spends one real purchase.
  *
  * Usage: node tools/mcp-http-check.mjs [baseUrl]
  */
-const base = process.argv[2] ?? 'http://127.0.0.1:4310';
+const base = (process.argv[2] ?? process.env.STIPEND_TEST_URL ?? 'http://127.0.0.1:4310').replace(/\/$/, '');
+const failures = [];
+const check = (name, condition, detail = '') => {
+  if (condition) console.log(`  ok   ${name}`);
+  else {
+    failures.push(`${name}${detail ? `: ${detail}` : ''}`);
+    console.log(`  FAIL ${name}${detail ? `: ${detail}` : ''}`);
+  }
+};
+
 const state = await (await fetch(`${base}/api/state`)).json();
 const agentId = state.activeAgentId ?? state.snapshot?.agent?.id;
 const agents = state.agents ?? [];
@@ -16,44 +25,57 @@ if (!token) {
   process.exit(1);
 }
 
+let nextId = 0;
 async function rpc(body, expectStatus = 200) {
   const res = await fetch(`${base}/api/mcp`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(body),
   });
   const text = await res.text();
-  if (res.status !== expectStatus) {
-    console.log(`  unexpected status ${res.status}: ${text.slice(0, 200)}`);
-  }
+  check(`${body.method ?? 'batch'} answers ${expectStatus}`, res.status === expectStatus, `got ${res.status}: ${text.slice(0, 160)}`);
   return text ? JSON.parse(text) : null;
 }
 
-const init = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } } });
-console.log('initialize:', init?.result?.serverInfo?.name, init?.result?.protocolVersion);
+const init = await rpc({ jsonrpc: '2.0', id: ++nextId, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } } });
+check('initialize names the server', init?.result?.serverInfo?.name === 'stipend');
 
-await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }, 202);
+const note = await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }, 202);
+check('a notification is accepted with no body', note === null);
 
-const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-console.log('tools:', (list?.result?.tools ?? []).map((t) => t.name).join(', '));
+const list = await rpc({ jsonrpc: '2.0', id: ++nextId, method: 'tools/list' });
+const names = (list?.result?.tools ?? []).map((tool) => tool.name);
+check(
+  'the four tools are advertised',
+  ['agent_status', 'buy_signals', 'buy_notes', 'buy_brief'].every((name) => names.includes(name)),
+  names.join(','),
+);
 
-const status = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'agent_status', arguments: {} } });
-console.log('agent_status:', (status?.result?.content?.[0]?.text ?? '').split('\n').slice(0, 2).join(' | '));
+const status = await rpc({ jsonrpc: '2.0', id: ++nextId, method: 'tools/call', params: { name: 'agent_status', arguments: {} } });
+check('agent_status is not an error', !status?.result?.isError, JSON.stringify(status?.result ?? status?.error).slice(0, 200));
 
 const signals = await rpc({
   jsonrpc: '2.0',
-  id: 4,
+  id: ++nextId,
   method: 'tools/call',
   params: { name: 'buy_signals', arguments: { query: 'usage-based pricing for AI observability' } },
 });
 const signalsText = signals?.result?.content?.[0]?.text ?? '';
-console.log('buy_signals:', signalsText.split('\n')[0]);
+check('buy_signals did not fail', !signals?.result?.isError, signalsText.slice(0, 240));
 const tx = signalsText.match(/https:\/\/explorer\.solana\.com\/tx\/(\w+)/);
-console.log('  receipt:', tx ? `paid, tx ${tx[1].slice(0, 12)}…` : 'no receipt in text');
+check('buy_signals carries a receipt', Boolean(tx), signalsText.slice(-200));
+if (tx) console.log(`  paid, tx ${tx[1].slice(0, 12)}…`);
 
-const missing = await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'buy_brief', arguments: { query: 'x' } } });
-console.log('idempotent second call ok:', Boolean(missing?.result));
+const unknown = await rpc({ jsonrpc: '2.0', id: ++nextId, method: 'resources/list' });
+check('unknown method is a method-not-found error', unknown?.error?.code === -32601, JSON.stringify(unknown?.error));
 
-const ok = Boolean(init?.result) && (list?.result?.tools ?? []).length === 4 && signalsText.includes('live signals');
-console.log(ok ? 'PASS: hosted MCP works over HTTP' : 'FAIL');
-process.exit(ok ? 0 : 1);
+if (failures.length > 0) {
+  console.log(`\nFAIL (${failures.length})`);
+  for (const failure of failures) console.log(`  - ${failure}`);
+  process.exit(1);
+}
+console.log('\nPASS: hosted MCP works over HTTP and settles a real purchase');
