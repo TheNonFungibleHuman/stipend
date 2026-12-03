@@ -26,6 +26,13 @@ your agent.
 That is the product working. The row gives the exact limit in words. Raise the limit in **Limits** if
 the purchase was legitimate; an agent cannot raise it for itself.
 
+## A purchase response was lost
+
+Retrying the same call is safe for two minutes. An identical purchase (same agent, same service, same
+query) reuses the previous result and charges nothing, and the reply says it was reused. Wait longer
+than that and it becomes a new purchase, so check the ledger first.
+`STIPEND_REUSE_PURCHASE_SECONDS` sets the window.
+
 ## The signal vendor returns no signals
 
 The source had nothing relevant for that query. The vendor returns an empty result and says so

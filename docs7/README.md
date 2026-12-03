@@ -44,7 +44,10 @@ Free plan covers up to three sites, including a custom domain.
 
 ## After publishing
 
-1. Point the landing page's **Docs** nav item at the deployed URL (currently `/docs` in-app).
+Published at **https://stipend.docs7.io** (site `3c42451d-daec-4885-abf0-127dab1a1489`).
+Re-run `deploy` after any MDX edit to update the same URL.
+
+1. The landing page's **Docs** nav item still points at the in-app `/docs` mirror. Point it at the
+   published URL if the deployed site should be canonical; that also means deciding whether
+   `/docs` becomes a redirect.
 2. Add the URL to the submission writeup.
-3. The in-app `/docs` pages stay as an offline mirror; if the deployed site becomes canonical,
-   reduce them to a redirect.

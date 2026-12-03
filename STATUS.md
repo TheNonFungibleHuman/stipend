@@ -62,9 +62,11 @@ If a check times out locally, retry, or pin the working IP before suspecting the
 
 ## Next, and what it needs
 
-1. **Push to origin.** The 23 commits are local; `git push origin master` publishes them.
-2. **Publish the docs7 site.** The MDX is corrected but `npx @upstash/docs7 deploy` needs a human
-   Context7 login.
+1. **Published and pushed.** All commits are on `origin/master`
+   (https://github.com/TheNonFungibleHuman/stipend) and the docs site is live at
+   https://stipend.docs7.io. Re-run `npx @upstash/docs7 deploy` from `docs7/` after any MDX edit.
+2. **Docs canonicality.** The landing nav still points at the in-app `/docs` mirror. Pointing it at
+   the published site is a product decision, and it decides whether `/docs` becomes a redirect.
 3. If the retry window is wrong for the product, `STIPEND_REUSE_PURCHASE_SECONDS=0` turns reuse off.
 4. No known UI or MCP gaps: the house UI gate is zero on every route and the fault matrix is green.
 
