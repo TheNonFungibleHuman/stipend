@@ -48,7 +48,7 @@ Published at **https://stipend.docs7.io** (site `3c42451d-daec-4885-abf0-127dab1
 Re-run `deploy` after any MDX edit to update the same URL.
 
 The landing page's **Docs** nav item already points here, opening in a new tab; verified against the
-deployed landing HTML. The in-app `/docs` pages remain an offline mirror reachable directly, not
-linked from the nav.
+deployed landing HTML. The in-app `/docs` pages are removed; `next.config.mjs` permanently redirects
+`/docs`, `/docs/introduction` and `/docs/:slug` here, so old links keep working.
 
 1. Add the URL to the submission writeup.

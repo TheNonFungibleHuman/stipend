@@ -2331,7 +2331,7 @@ a.key {
   padding: 11px 14px;
   background: rgba(9, 31, 27, 0.6);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--silk-faint);
@@ -2348,6 +2348,12 @@ a.key {
 
 .rail__n {
   opacity: 0.75;
+}
+
+/* Dimming the current step's number dropped it to 3.5:1 on the amber tint;
+   the numbers hold full strength here and measure 5.0:1. */
+.rail__item--current .rail__n {
+  opacity: 1;
 }
 
 .onboard__card {

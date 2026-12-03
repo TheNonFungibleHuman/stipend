@@ -6,7 +6,7 @@ An agent that buys data with your card is an agent you cannot audit. Stipend giv
 wallet, a spending policy checked between the price quote and the signature, and a receipt for every
 purchase that settles in about a tenth of a second.
 
-**[Live deployment](https://stipend-delta.vercel.app)** · **[Docs](https://stipend-delta.vercel.app/docs)** ·
+**[Live deployment](https://stipend-delta.vercel.app)** · **[Docs](https://stipend.docs7.io)** ·
 **[Create an agent](https://stipend-delta.vercel.app/start)** · **[Console](https://stipend-delta.vercel.app/app)**
 
 ![The console](assets/console.jpg)
@@ -219,7 +219,6 @@ app/
   page.tsx                     landing
   start/page.tsx               onboarding: name → limits → wallet + token
   app/page.tsx                 console: status, job, runs, limits, agent, ledger
-  docs/                        in-app documentation (10 pages)
   api/paid/[serviceId]         vendors: 402 without proof, 200 after verification
   api/agents/[id]/authorize    the wallet service — the only place a signature exists
   api/agents/[id]/status       token-authed budget check for agents and MCP
@@ -253,7 +252,8 @@ The console prints which engine ran on every step: `fetched from the live source
 
 | Where | What |
 | --- | --- |
-| `/docs` (live and in-app) | 10 pages: introduction, get started, how payments work, integration, use cases, best practices, tools, HTTP API, policy, troubleshooting |
+| [stipend.docs7.io](https://stipend.docs7.io) | the docs: introduction, get started, how payments work, integration, use cases, best practices, tools, HTTP API, policy, troubleshooting, FAQ |
+| `/docs` | permanent redirect to the published site; the in-app copy is removed so the two cannot drift |
 | [docs/MCP.md](docs/MCP.md) | the MCP server: install, tools, verification |
 | [DEPLOY.md](DEPLOY.md) | hosting: the storage seam, env vars, why serverless needs Redis |
 | [docs7/](docs7/README.md) | the Docs7 site source and how to publish it |

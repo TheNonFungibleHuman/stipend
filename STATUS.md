@@ -32,8 +32,9 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
   an identical repeat call returned the same data with "reused the purchase from 1s ago", and spend
   did not move. `STIPEND_REUSE_PURCHASE_SECONDS` sets the window; `0` disables reuse.
 - **The interface passes the house UI gate.** `impeccable detect` reports 0 anti-patterns and exits 0
-  on every route: the landing, the console, the docs index and all ten docs pages, locally and on the
-  deployed build. The landing started at 40 findings and the console at 81.
+  on every page the app serves (landing, onboarding, console), locally and on the deployed build.
+  The landing started at 40 findings and the console at 81. The docs content was gated in the in-app
+  renderer before that copy was removed; the published site uses Docs7's own renderer.
 - **The key leak is closed in production.** Public `GET /api/state` used to return every agent with
   its owner key (13 agents, 12 personal). It now returns the public demo agent only, and
   `/api/agents` returns no key field at all.
@@ -67,8 +68,8 @@ If a check times out locally, retry, or pin the working IP before suspecting the
    https://stipend.docs7.io. Re-run `npx @upstash/docs7 deploy` from `docs7/` after any MDX edit.
 2. **Docs canonicality is settled.** The landing nav points at the published site
    (https://stipend.docs7.io), opens in a new tab, and was verified against the deployed landing
-   HTML. The in-app `/docs` pages stay as an offline mirror, reachable directly but not linked from
-   the nav.
+   HTML. The in-app `/docs` routes are removed; `next.config.mjs` permanently redirects `/docs`,
+   `/docs/introduction` (to the site home) and `/docs/:slug` to the matching published page.
 3. If the retry window is wrong for the product, `STIPEND_REUSE_PURCHASE_SECONDS=0` turns reuse off.
 4. No known UI or MCP gaps: the house UI gate is zero on every route and the fault matrix is green.
 
