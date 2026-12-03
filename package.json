@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "mcp:verify": "tsx tools/mcp-verify.mts",
     "mcp:verify:live": "tsx tools/mcp-verify.mts --http",
-    "verify": "pnpm typecheck && tsx tools/mcp-verify.mts",
+    "verify": "pnpm typecheck && tsx tools/verify-core.mts && tsx tools/mcp-verify.mts",
     "smoke": "tsx tools/smoke.ts"
   },
   "dependencies": {

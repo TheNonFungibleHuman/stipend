@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DEFAULT_POLICY, type Policy } from './config';
 import { readDocument, writeDocument } from './persist';
 
@@ -90,10 +91,25 @@ export async function clearLedger(): Promise<void> {
   await writeDocument('ledger', []);
 }
 
-/** Serialises bootstraps so two clicks cannot race to create two mints. */
+/**
+ * Serialises bootstraps so two clicks cannot race to create two mints.
+ *
+ * Re-entrant on purpose. A critical section here calls ordinary helpers that
+ * write, and those helpers take this same lock: bootstrap provisions the demo
+ * agent, and provisioning appends a `funded` ledger row. With a flat mutex the
+ * inner call queued behind the outer one that is awaiting it, so the first run
+ * on a fresh install hung forever and every later request awaited the same dead
+ * promise. Tracking the owning async chain keeps concurrent requests serialised
+ * while letting a caller that already holds the lock go straight through.
+ */
+const lockOwner = new AsyncLocalStorage<true>();
+
 export async function withStoreLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (lockOwner.getStore()) return fn();
+
   const previous = globalForStore.__stipendStoreLock ?? Promise.resolve();
-  const next = previous.then(fn, fn);
+  const run = () => lockOwner.run(true, fn);
+  const next = previous.then(run, run);
   globalForStore.__stipendStoreLock = next.catch(() => undefined);
   return next;
 }
