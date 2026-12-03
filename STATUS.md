@@ -17,15 +17,16 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 ## State
 
 - **Deployed.** Production is `https://stipend-delta.vercel.app`, aliased from
-  `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (the metadata fix on top of
-  `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX`). Verified against the public URL, not just locally: 82 of 82
-  MCP conformance checks, the reference SDK client over HTTP and stdio, 10 landing checks, 7 replay
-  checks, and a real devnet purchase settled through the hosted MCP.
+  `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state) on top of
+  `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (metadata) on top of `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX` (the
+  hardening batch). Verified against the public URL, not just locally: 82 of 82 MCP conformance
+  checks, the reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and a real
+  devnet purchase settled through the hosted MCP.
 - **The key leak is closed in production.** Public `GET /api/state` used to return every agent with
   its owner key (13 agents, 12 personal). It now returns the public demo agent only, and
   `/api/agents` returns no key field at all.
-- 13 commits of hardening this session, latest `07af209`. `pnpm verify` runs 13 + 68 checks offline;
-  `pnpm verify:live` runs five suites against a running server.
+- 15 commits of hardening this session, latest after the UI pass. `pnpm verify` runs 13 + 68 checks
+  offline; `pnpm verify:live` runs five suites against a running server.
 - MCP: one tool implementation in `lib/mcp.ts`; the hosted route is a thin adapter and the published
   stdio file is a bridge to it. Every failure path is classified and tested, including crashes that
   used to kill the server.
@@ -33,6 +34,15 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
   service and the console pipeline. Spend history is kept by age so the 24h budget cannot undercount.
   A payment proof is recorded as redeemed, so it buys data once.
 - Landing: the dial runs the real policy function and signs nothing; the on-page numbers match the code.
+
+## Network note
+
+From this machine the `stipend-delta.vercel.app` alias sometimes resolves to Vercel's
+`216.198.79.67 / 64.29.17.67` edge pair and those connections time out, while the immutable deployment
+URL (`stipend-*.vercel.app`) and the same alias fetched through another egress answer in under a
+second. Vercel's alias table shows the alias points at the current deployment, so this is a path or
+edge issue, not the app. If a local check times out, retry or use the deployment URL before suspecting
+the build.
 
 ## Next, and what it needs
 
