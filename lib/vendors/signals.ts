@@ -23,6 +23,22 @@ export interface SignalResult {
   note: string;
 }
 
+/**
+ * Short terms that name the subject. A blunt length filter threw these away, so
+ * "WhatsApp AI dispatcher" collapsed to two content words, the relevance test
+ * then demanded both of them in one title, and every real thread was rejected.
+ * The vendor charged for nothing and said so.
+ */
+const SHORT_TERMS = new Set([
+  'ai', 'ml', 'ux', 'ui', 'os', 'db', 'js', 'ts', 'go', 'r', 'c', 'ci', 'cd',
+  '3d', 'vr', 'ar', 'api', 'sd',
+]);
+
+function keep(word: string, minLength: number): boolean {
+  if (STOPWORDS.has(word)) return false;
+  return word.length >= minLength || SHORT_TERMS.has(word);
+}
+
 const STOPWORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'for', 'to', 'of', 'in', 'on', 'at', 'by', 'with',
   'should', 'we', 'our', 'us', 'is', 'are', 'do', 'does', 'how', 'what', 'why', 'when', 'which',
@@ -38,12 +54,12 @@ const STOPWORDS = new Set([
 ]);
 
 /** A cheap, honest query builder: the goal's own salient words, nothing clever. */
-function queriesFor(goal: string): { keywords: string[]; phrase: string; primary: string } {
+export function queriesFor(goal: string): { keywords: string[]; phrase: string; primary: string } {
   const words = goal
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
-    .filter((word) => word.length > 2 && !STOPWORDS.has(word));
+    .filter((word) => keep(word, 3));
 
   const head = words.slice(0, 4).join(' ');
   // The subject usually trails the verb in a question: "what are competitors
@@ -106,7 +122,7 @@ const tokens = (text: string): string[] =>
     // subject term never matched a title that used it.
     .split(/[^a-z0-9-]+/)
     .map((word) => word.replace(/^-+|-+$/g, ''))
-    .filter((word) => word.length > 3 && !STOPWORDS.has(word));
+    .filter((word) => keep(word, 4));
 
 
 /** How many of the question's own terms appear in a thread title. */
@@ -191,7 +207,8 @@ async function search(
 
 export async function fetchSignals(goal: string): Promise<SignalResult> {
   const { keywords, phrase, primary } = queriesFor(goal);
-  const queries = [...keywords, phrase].filter(Boolean);
+  // phrase often equals keywords[0] when the goal is short; one query, said once.
+  const queries = [...new Set([...keywords, phrase].filter(Boolean))];
   const failures: string[] = [];
 
   let fetched: Signal[] = [];
