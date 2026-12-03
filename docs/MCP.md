@@ -22,6 +22,11 @@ short window (two minutes by default), the tool returns the previous result and 
 instead of settling a second payment. `STIPEND_REUSE_PURCHASE_SECONDS` changes the window, and `0`
 turns reuse off so every call is a new purchase.
 
+The chain survives instances. `buy_notes` reuses the threads `buy_signals` already bought, and that
+holds even when the two calls land on different serverless instances: the last output per step is
+stored briefly, keyed by agent, and a warm instance still answers from its own cache first. Pass the
+same query to both tools; each step is a separate purchase otherwise.
+
 ## Install
 
 Nothing to download. The tools are a **remote MCP server** on the deployment itself, authenticated

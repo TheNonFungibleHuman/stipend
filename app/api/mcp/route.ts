@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { agentByToken } from '@/lib/agents';
 import { dispatch, type ApiResult, type RpcMessage, type ToolContext } from '@/lib/mcp';
 import { storeMemo } from '@/lib/purchase-memo';
+import { storeSession } from '@/lib/mcp-session';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
       token,
       api: apiFor(new URL(request.url).origin, token),
       memo: storeMemo,
+      session: storeSession,
     };
 
     const replies: unknown[] = [];

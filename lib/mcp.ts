@@ -1,5 +1,6 @@
 import { TOKEN_DECIMALS } from './config';
 import type { PurchaseMemo } from './purchase-memo';
+import type { SessionStore } from './mcp-session';
 
 /**
  * The MCP tool layer, independent of transport.
@@ -96,6 +97,18 @@ export interface ToolContext {
    * supplies the store-backed one; tests supply an in-memory one.
    */
   memo?: PurchaseMemo;
+  /**
+   * Remembers the last purchase per step so the buy_signals → buy_notes →
+   * buy_brief chain survives landing on a different instance. Falls back to the
+   * in-process cache first, so a warm instance never pays for the read.
+   */
+  session?: SessionStore;
+  /**
+   * The warm-instance fast path for the same chain. The route leaves this unset
+   * and gets the module-level cache; tests pass a fresh one to simulate a cold
+   * instance without a separate process.
+   */
+  cache?: Map<string, unknown>;
 }
 
 export interface ToolResult {
@@ -412,7 +425,8 @@ export async function callTool(
     const result = await purchase(context, 'market-intel', { query });
     if (!result.ok) return text(failureText(result), true);
     const output = result.data?.output;
-    remember(`signals:${context.agentId ?? 'anon'}`, output);
+    remember(context, 'signals', output);
+    await keep(context, 'signals', output);
     const signals = Array.isArray(output?.signals) ? output.signals : [];
 
     if (signals.length === 0) {
@@ -439,11 +453,12 @@ export async function callTool(
   if (name === 'buy_notes') {
     const result = await purchase(context, 'summarize', {
       query,
-      context: lastOutput.get(`signals:${context.agentId ?? 'anon'}`) ?? null,
+      context: await previous(context, 'signals'),
     });
     if (!result.ok) return text(failureText(result), true);
     const output = result.data?.output;
-    lastOutput.set(`notes:${context.agentId ?? 'anon'}`, output);
+    remember(context, 'notes', output);
+    await keep(context, 'notes', output);
     const notes = Array.isArray(output?.notes) ? output.notes : [];
     const engine = result.data?.engine === 'model' ? `written by ${result.data.model}` : 'computed deterministically';
     return text(
@@ -454,10 +469,7 @@ export async function callTool(
   if (name === 'buy_brief') {
     const result = await purchase(context, 'brief-writer', {
       query,
-      context:
-        lastOutput.get(`notes:${context.agentId ?? 'anon'}`) ??
-        lastOutput.get(`signals:${context.agentId ?? 'anon'}`) ??
-        null,
+      context: (await previous(context, 'notes')) ?? (await previous(context, 'signals')),
     });
     if (!result.ok) return text(failureText(result), true);
     const output = result.data?.output;
@@ -470,18 +482,39 @@ export async function callTool(
 
 /**
  * What was bought last, so a follow-up step reuses it instead of buying the
- * input twice. Best effort: on a multi-instance host the follow-up may land
- * elsewhere, and then the vendor re-fetches its own input instead of failing.
- * The map is capped so a long-lived process cannot grow without bound.
+ * input twice.
+ *
+ * Two layers: the in-process cache is the fast path on a warm instance, and the
+ * session store behind it is the durable one, so the chain survives a request
+ * landing on a different instance. Both are bounded.
  */
-const lastOutput = new Map<string, unknown>();
+const warmOutput = new Map<string, unknown>();
 const LAST_OUTPUT_LIMIT = 500;
-function remember(key: string, value: unknown) {
-  lastOutput.set(key, value);
-  if (lastOutput.size > LAST_OUTPUT_LIMIT) {
-    const oldest = lastOutput.keys().next().value;
-    if (oldest !== undefined) lastOutput.delete(oldest);
+
+const agentKey = (context: ToolContext) => context.agentId ?? 'anon';
+const cacheFor = (context: ToolContext) => context.cache ?? warmOutput;
+
+function remember(context: ToolContext, kind: 'signals' | 'notes', value: unknown) {
+  const cache = cacheFor(context);
+  cache.set(`${kind}:${agentKey(context)}`, value);
+  if (cache.size > LAST_OUTPUT_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
   }
+}
+
+/** The previous step's output: in-process first, then wherever any instance can see it. */
+async function previous(context: ToolContext, kind: 'signals' | 'notes'): Promise<unknown | null> {
+  const local = cacheFor(context).get(`${kind}:${agentKey(context)}`);
+  if (local !== undefined) return local;
+  if (!context.agentId || !context.session) return null;
+  return context.session.get(context.agentId, kind).catch(() => null);
+}
+
+/** Persist a step's output for the next instance. Never fails the purchase. */
+async function keep(context: ToolContext, kind: 'signals' | 'notes', value: unknown): Promise<void> {
+  if (!context.agentId || !context.session) return;
+  await context.session.set(context.agentId, kind, value).catch(() => undefined);
 }
 
 export async function dispatch(message: RpcMessage, context: ToolContext): Promise<unknown | null> {

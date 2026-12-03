@@ -206,6 +206,7 @@ The model key is server-only and worth protecting, so there are four layers:
 | **Per-run cap** | At most 3 model calls in a run, so a loop cannot drain the key |
 | **One signature at a time** | A per-agent lock wraps the budget check and the signature, so two simultaneous purchases cannot both pass the same cap. An in-process queue covers one instance; a Redis lease covers several |
 | **A retry is not a second purchase** | An identical MCP purchase (same agent, service and query) inside a short window reuses the previous result and charges nothing, so a lost response cannot be paid for twice. `STIPEND_REUSE_PURCHASE_SECONDS` sets the window, `0` disables it |
+| **The chain survives instances** | `buy_notes` reuses the threads `buy_signals` bought even when a serverless host runs the two calls on different instances; the last output per step is stored briefly by agent |
 
 There is deliberately **no topic screen**. An earlier version refused anything that was not market
 research; it produced false refusals for reasonable questions while adding nothing to cost control,

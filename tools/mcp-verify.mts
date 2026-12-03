@@ -17,6 +17,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { dispatch, TOOLS, type ApiFn, type ApiResult } from '../lib/mcp';
 import type { PurchaseMemo } from '../lib/purchase-memo';
+import type { SessionStore } from '../lib/mcp-session';
 
 const BASE = process.env.STIPEND_TEST_URL ?? 'http://127.0.0.1:4310';
 const wantHttp = process.argv.includes('--http');
@@ -86,11 +87,31 @@ function memoryMemo(): PurchaseMemo {
   };
 }
 
-const context = (api: ApiFn, memo: PurchaseMemo = memoryMemo()) => ({
+/** In-memory session store, so the harness never writes to the real store. */
+function memorySession(): SessionStore {
+  const rows = new Map<string, unknown>();
+  return {
+    async get(agentId: string, kind: string) {
+      return rows.get(`${agentId}|${kind}`) ?? null;
+    },
+    async set(agentId: string, kind: string, value: unknown) {
+      rows.set(`${agentId}|${kind}`, value);
+    },
+  } as SessionStore;
+}
+
+const context = (
+  api: ApiFn,
+  memo: PurchaseMemo = memoryMemo(),
+  session: SessionStore = memorySession(),
+  cache: Map<string, unknown> = new Map(),
+) => ({
   agentId: 'agent1',
   token: 'stp_test',
   api,
   memo,
+  session,
+  cache,
 });
 
 async function callToolA(
@@ -98,10 +119,12 @@ async function callToolA(
   args: Record<string, unknown>,
   api: ApiFn,
   memo: PurchaseMemo = memoryMemo(),
+  session: SessionStore = memorySession(),
+  cache: Map<string, unknown> = new Map(),
 ) {
   const message = await dispatch(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    context(api, memo),
+    context(api, memo, session, cache),
   );
   return message as any;
 }
@@ -389,7 +412,69 @@ async function toolLayer() {
     ok('purchase memo: did not throw', false, String(error));
   }
 
-  // A22 protocol methods
+  // A22 the bought signals reach buy_notes even when the second call lands on
+  // another instance, where the in-process cache is cold
+  try {
+    const memo = memoryMemo();
+    const session = memorySession();
+    const seen: Array<Record<string, unknown>> = [];
+    const api = stub((path, body, extra) => {
+      if (path.endsWith('/authorize')) {
+        return { ok: true, status: 200, data: { header: 'PROOF', signature: 'SIG_CHAIN', settleMs: 42 } };
+      }
+      if (path.startsWith('/api/paid/')) {
+        if (!extra?.['x-payment']) {
+          const serviceId = path.slice('/api/paid/'.length);
+          return { ok: false, status: 402, data: { accepts: { ...QUOTE, serviceId } } };
+        }
+        if (path.endsWith('market-intel')) return { ok: true, status: 200, data: SIGNALS_OK };
+        seen.push((body ?? {}) as Record<string, unknown>);
+        return {
+          ok: true,
+          status: 200,
+          data: { output: { notes: ['first note', 'second note'], signalCount: 1 }, engine: 'model', model: 'test-model' },
+        };
+      }
+      return { ok: false, status: 404, data: {} };
+    });
+
+    // Two calls, two cold caches, one session store: different instances.
+    await callToolA('buy_signals', { query: 'pricing for ai tools' }, api, memo, session, new Map());
+    const notes = (await callToolA('buy_notes', { query: 'pricing for ai tools' }, api, memo, session, new Map())).result;
+
+    const carried = seen[0]?.context as any;
+    ok('buy_notes got the earlier signals on a cold instance', carried !== null && carried !== undefined, JSON.stringify(carried ?? null).slice(0, 120));
+    ok('the carried context is the threads that were bought', carried?.signals?.[0]?.title === 'Thread one', JSON.stringify(carried?.signals?.[0] ?? null).slice(0, 120));
+    ok('the notes call still returns notes', !isError(notes) && textOf(notes).includes('first note'), textOf(notes).slice(0, 120));
+
+    // The warm path must still work without any store read.
+    const warmCache = new Map<string, unknown>();
+    const warmSession = memorySession();
+    const warmApi = stub((path, _body, extra) => {
+      if (path.endsWith('/authorize')) return { ok: true, status: 200, data: { header: 'PROOF', signature: 'SIG_WARM', settleMs: 10 } };
+      if (!extra?.['x-payment']) return { ok: false, status: 402, data: { accepts: { ...QUOTE } } };
+      return path.endsWith('market-intel')
+        ? { ok: true, status: 200, data: SIGNALS_OK }
+        : { ok: true, status: 200, data: { output: { notes: ['warm note'] }, engine: 'deterministic' } };
+    });
+    await callToolA('buy_signals', { query: 'warm path' }, warmApi, memoryMemo(), warmSession, warmCache);
+    let sessionReads = 0;
+    const countingSession = {
+      async get(agentId: string, kind: 'signals' | 'notes') {
+        sessionReads += 1;
+        return warmSession.get(agentId, kind);
+      },
+      async set(agentId: string, kind: 'signals' | 'notes', value: unknown) {
+        return warmSession.set(agentId, kind, value);
+      },
+    };
+    await callToolA('buy_notes', { query: 'warm path' }, warmApi, memoryMemo(), countingSession, warmCache);
+    ok('a warm instance reuses the cache instead of reading the store', sessionReads === 0, `reads=${sessionReads}`);
+  } catch (error) {
+    ok('session context: did not throw', false, String(error));
+  }
+
+  // A23 protocol methods
   try {
     const api = stub(() => ({ ok: false, status: 404, data: {} }));
     const init = (await dispatch({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } }, context(api))) as any;

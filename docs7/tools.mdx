@@ -78,3 +78,7 @@ window, and `0` turns reuse off so every call is a new purchase.
 `buy_notes` and `buy_brief` use whatever was bought earlier in the session. A typical run is
 `buy_signals` → `buy_notes` → `buy_brief`, which costs about **$0.18** and produces a memo grounded
 in threads fetched in the last minute.
+
+The chain also holds when the calls land on different serverless instances: the last output per step
+is stored briefly, keyed by agent, so a follow-up call reuses the threads already paid for instead of
+fetching them again. Pass the same query to each step.

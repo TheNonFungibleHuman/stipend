@@ -354,7 +354,10 @@ POST /api/paid/market-intel
         )}
         {h('Chaining')}
         {p(
-          'buy_notes and buy_brief use whatever was bought earlier in the session. A typical run is buy_signals → buy_notes → buy_brief: about $0.18 and a memo grounded in threads fetched in the last minute.',
+          'buy_notes and buy_brief use whatever was bought earlier in the session, so you do not pay twice for the same fetch. A typical run is buy_signals → buy_notes → buy_brief: about $0.18 and a memo grounded in threads fetched in the last minute.',
+        )}
+        {p(
+          'That also holds when the calls land on different serverless instances: the last output per step is stored briefly, keyed by agent, and picked up by whichever instance answers next. Pass the same query to each step.',
         )}
       </>
     ),
