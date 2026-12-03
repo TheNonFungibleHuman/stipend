@@ -106,6 +106,18 @@ try {
     const owner = await get(`/api/agents/${personal.id}`, { ...PUBLIC_HOST, 'x-agent-token': personal.token });
     check('a personal agent is readable with its own key', owner.status === 200, `status ${owner.status}`);
     check('even the owner read carries no key', !owner.json?.agent || !('token' in owner.json.agent));
+
+    // The dashboard a shared link opens. It gets no agent list, so the console
+    // reads the name from the snapshot; when that was absent the shared view
+    // rendered an empty page with no idea whose dashboard it was.
+    const shared = await get(`/api/state?view=${personal.viewToken}`);
+    const sharedJson = shared.json;
+    check('a view key opens a read-only console', shared.status === 200 && sharedJson?.readOnly === true, `status ${shared.status}`);
+    check('a view scope carries no agent list', (sharedJson?.agents ?? []).length === 0, `${(sharedJson?.agents ?? []).length} agents`);
+    check('a view scope still names the agent it shows', Boolean(sharedJson?.snapshot?.agent?.name), JSON.stringify(sharedJson?.snapshot?.agent ?? null).slice(0, 120));
+
+    const serialised = JSON.stringify(sharedJson ?? {});
+    check('a view scope leaks neither key', !serialised.includes(personal.token) && !serialised.includes(personal.viewToken));
   } else {
     check('a personal agent exists to check', false, 'only demo agents in this store');
   }

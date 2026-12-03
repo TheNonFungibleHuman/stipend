@@ -348,15 +348,19 @@ export default function Console({
 
       <div className="deck deck--dash">
         <div className="dash-main">
-          {readOnly && active && (
+          {/* A view link is scoped to one agent and gets no agent record, so this
+              panel reads the snapshot, which every scope carries. Gating it on
+              the agent list is why a shared view used to render no explanation
+              and no idea whose dashboard it was. */}
+          {readOnly && snapshot?.agent && (
             <section className="card">
               <div className="card__head">
                 <h2 className="card__title">Shared view</h2>
                 <span className="card__note">read only</span>
               </div>
               <p className="wire__note">
-                You are looking at <strong>{active.name}</strong> without its key. You can see what it
-                bought and what it cost. You cannot spend, change a limit, or see the key.
+                You are looking at <strong>{snapshot.agent.name}</strong> without its key. You can see
+                what it bought and what it cost. You cannot spend, change a limit, or see the key.
               </p>
               <dl className="facts facts--foot">
                 <div>
@@ -474,8 +478,10 @@ export default function Console({
           · {snapshot?.rpcHost}
         </span>
         <span>
-          treasury {snapshot?.treasury.sol.toFixed(3)} SOL · {agents.length} agents · engine{' '}
-          {data.llm?.configured ? data.llm.label : 'deterministic'}
+          treasury {snapshot?.treasury.sol.toFixed(3)} SOL
+          {/* A view link only sees its own agent, so it cannot count the others. */}
+          {agents.length > 0 ? ` · ${agents.length} agents · ` : ' · '}
+          engine {data.llm?.configured ? data.llm.label : 'deterministic'}
         </span>
       </footer>
     </main>
