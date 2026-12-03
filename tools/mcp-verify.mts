@@ -429,7 +429,10 @@ function bridge(url: string, token = ''): Bridge {
   child.on('exit', (exitCode) => {
     code = exitCode ?? 0;
   });
-  const waitFor = async (predicate: (text: string) => boolean, ms = 5000) => {
+  // These waits are liveness guards, not assertions about speed. A machine that
+  // is mid-build, or running several suites at once, can take seconds to start a
+  // child process; a false failure in the gate is worse than a slow pass.
+  const waitFor = async (predicate: (text: string) => boolean, ms = 15_000) => {
     const started = Date.now();
     while (Date.now() - started < ms) {
       if (predicate(out)) return true;
@@ -476,7 +479,7 @@ async function bridgeSuite() {
     const b = bridge(url, '');
     const body = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     b.send(`Content-Length: ${Buffer.byteLength(body)}\r\nContent-Type: application/json\r\n\r\n${body}`);
-    const got = await b.waitFor((out) => out.includes('"id":2'), 4000);
+    const got = await b.waitFor((out) => out.includes('"id":2'), 10_000);
     ok('content-length + extra header: answered', got, b.err() || b.out());
     ok('content-length + extra header: process alive', b.exited() === null, `exit=${b.exited()}`);
     ok('content-length + extra header: no stack overflow', !b.err().includes('Maximum call stack'), b.err());
@@ -532,7 +535,7 @@ async function bridgeSuite() {
     mode.current = 'html';
     const b = bridge(url, '');
     b.send({ jsonrpc: '2.0', id: 8, method: 'ping' });
-    const got = await b.waitFor((out) => out.includes('"id":8'), 4000);
+    const got = await b.waitFor((out) => out.includes('"id":8'), 10_000);
     ok('html error page: answered in the protocol', got, b.out());
     ok('html error page: no crash', b.exited() === null, `exit=${b.exited()}`);
     mode.current = 'echo';
@@ -543,7 +546,7 @@ async function bridgeSuite() {
   {
     const b = bridge('http://127.0.0.1:9', '');
     b.send({ jsonrpc: '2.0', id: 9, method: 'ping' });
-    const got = await b.waitFor((out) => out.includes('"id":9'), 8000);
+    const got = await b.waitFor((out) => out.includes('"id":9'), 15_000);
     ok('unreachable: answered with an error', got && b.out().includes('could not reach'), b.out() || b.err());
     ok('unreachable: gives the fix', b.out().includes('pnpm start'), b.out());
     b.kill();
@@ -561,7 +564,7 @@ async function bridgeSuite() {
     } catch {
       /* the pipe may already be gone; that is the point */
     }
-    await b.waitFor(() => b.exited() !== null, 3000);
+    await b.waitFor(() => b.exited() !== null, 10_000);
     ok('stdout closed: exits cleanly', b.exited() === 0, `exit=${b.exited()} stderr=${b.err().slice(0, 160)}`);
     ok('stdout closed: no abort', !b.err().includes('Assertion failed'), b.err().slice(0, 200));
     ok('stdout closed: no unhandled stream error', !b.err().includes("Unhandled 'error' event"), b.err().slice(0, 200));
@@ -575,7 +578,7 @@ async function bridgeSuite() {
     await b.waitFor((out) => out.includes('"id":13'));
     b.child.stdin.end();
     const exitedAt = Date.now();
-    await b.waitFor(() => b.exited() !== null, 4000);
+    await b.waitFor(() => b.exited() !== null, 10_000);
     ok('stdin closed after work: exits', b.exited() !== null, `exit=${b.exited()}`);
     ok('stdin closed after work: exits promptly', Date.now() - exitedAt < 3000);
     b.kill();

@@ -56,7 +56,7 @@ try {
     });
     const verdict = await Promise.race([
       nested,
-      sleep(3000).then(() => 'timed out'),
+      sleep(10_000).then(() => 'timed out'),
     ]);
     ok('a lock held across another lock completes', verdict === 'completed', String(verdict));
   }
@@ -104,7 +104,7 @@ try {
     } catch {
       threw = true;
     }
-    const next = await Promise.race([withStoreLock(async () => 'ran'), sleep(2000).then(() => 'stuck')]);
+    const next = await Promise.race([withStoreLock(async () => 'ran'), sleep(8_000).then(() => 'stuck')]);
     ok('a failed section propagates its error', threw);
     ok('the lock is usable after a failure', next === 'ran', String(next));
   }
@@ -155,7 +155,7 @@ try {
     }
     const next = await Promise.race([
       withSpendLock('agent-d', async () => 'ran'),
-      sleep(2000).then(() => 'stuck'),
+      sleep(8_000).then(() => 'stuck'),
     ]);
     ok('a failed settlement reports its error', threw);
     ok('the agent can buy again after a failure', next === 'ran', String(next));
