@@ -465,9 +465,9 @@ POST /api/paid/market-intel
         {p(
           'That is the product working. The row gives the exact limit in words. Raise the limit in Limits if the purchase was legitimate; an agent cannot raise it for itself.',
         )}
-        {h('The signal vendor shows “cached snapshot”')}
+        {h('The signal vendor returns no signals')}
         {p(
-          'The live source was unreachable, so a cached set was served and labelled. It never claims a fetch it did not make. Re-run when the network is back.',
+          'The source had nothing relevant for that query. The vendor returns an empty result and says so rather than showing unrelated threads, and there is no cached copy to fall back on. The purchase still settled, because settlement happens before the vendor runs; an empty result is never padded with invented data.',
         )}
         {h('Settlement is slow')}
         {p(

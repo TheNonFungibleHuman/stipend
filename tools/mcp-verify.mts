@@ -309,7 +309,28 @@ async function toolLayer() {
     ok('transient 503: did not throw', false, String(error));
   }
 
-  // A18 protocol methods
+  // A19 an empty result is a paid call with no data, not a success
+  try {
+    const api = stub((path, _body, extra) => {
+      if (path.endsWith('/authorize')) return { ok: true, status: 200, data: { header: 'PROOF', signature: 'SIG_EMPTY', settleMs: 70 } };
+      if (path.startsWith('/api/paid/')) {
+        return extra?.['x-payment']
+          ? { ok: true, status: 200, data: { output: { signals: [], source: 'none' }, engine: 'fetch' } }
+          : { ok: false, status: 402, data: { accepts: QUOTE } };
+      }
+      return { ok: false, status: 404, data: {} };
+    });
+    const result = (await callToolA('buy_signals', { query: 'whatsapp dispatcher' }, api)).result;
+    const message = textOf(result);
+    ok('empty signals: isError', isError(result), message.slice(0, 160));
+    ok('empty signals: says the source found nothing', message.includes('found nothing'), message.slice(0, 160));
+    ok('empty signals: admits the purchase settled', message.includes('settled'), message.slice(0, 160));
+    ok('empty signals: still carries the receipt', message.includes('SIG_EMPTY'), message.slice(-160));
+  } catch (error) {
+    ok('empty signals: did not throw', false, String(error));
+  }
+
+  // A20 protocol methods
   try {
     const api = stub(() => ({ ok: false, status: 404, data: {} }));
     const init = (await dispatch({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } }, context(api))) as any;

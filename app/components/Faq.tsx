@@ -114,9 +114,9 @@ const ITEMS: Array<{ q: string; a: React.ReactNode }> = [
         query it ran; the summariser and the memo are written by the model, and the console prints
         which model; every settlement, signature, balance change and refusal is a devnet transaction
         you can open in an explorer. Not real: the demo stablecoin (dUSD), minted by the treasury so
-        you can try this with nothing at stake. If the live source is unreachable the vendor serves a
-        cached snapshot and the step says <span className="mono">cached</span> instead of{' '}
-        <span className="mono">live</span> — it never claims a fetch it did not make.
+        you can try this with nothing at stake. If the live source is unreachable or has nothing
+        relevant, the vendor returns no signals and says so rather than showing unrelated threads or
+        replaying an old fetch.
       </>
     ),
   },

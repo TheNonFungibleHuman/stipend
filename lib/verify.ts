@@ -1,5 +1,6 @@
 import { PublicKey } from '@solana/web3.js';
 import { connection, withRetry } from './devnet';
+import { readDocument, writeDocument } from './persist';
 
 /**
  * Server-side settlement verification.
@@ -14,6 +15,40 @@ export type VerifyResult =
   | { ok: false; reason: string };
 
 const seenSignatures = new Set<string>();
+
+/**
+ * Proofs that have already been redeemed for data, kept in the store.
+ *
+ * These are not the same thing as a settlement. The wallet service records a
+ * settled row the moment it signs, and the proof it hands back is then presented
+ * to the vendor for the data. So "signature appears in the ledger" means "this
+ * was paid", not "this was spent", and treating the two as the same rejected
+ * every first redemption. This document records the redemption itself, which
+ * survives a restart and works across instances.
+ */
+const USED_PROOFS = 'used-proofs';
+const USED_PROOFS_LIMIT = 2_000;
+
+async function proofAlreadyRedeemed(signature: string): Promise<boolean> {
+  try {
+    const used = await readDocument<string[]>(USED_PROOFS, []);
+    return Array.isArray(used) && used.includes(signature);
+  } catch {
+    return false;
+  }
+}
+
+async function recordRedemption(signature: string): Promise<void> {
+  try {
+    const used = await readDocument<string[]>(USED_PROOFS, []);
+    const next = [...(Array.isArray(used) ? used : []), signature];
+    if (next.length > USED_PROOFS_LIMIT) next.splice(0, next.length - USED_PROOFS_LIMIT);
+    await writeDocument(USED_PROOFS, next);
+  } catch {
+    // The in-process set still blocks a second redemption on this instance. A
+    // store failure must not fail a payment that already verified on chain.
+  }
+}
 
 export interface VerifyInput {
   signature: string;
@@ -30,6 +65,10 @@ export async function verifyPayment({
 }: VerifyInput): Promise<VerifyResult> {
   if (seenSignatures.has(signature)) {
     return { ok: false, reason: 'this payment was already used for a call' };
+  }
+  if (await proofAlreadyRedeemed(signature)) {
+    seenSignatures.add(signature);
+    return { ok: false, reason: 'this payment proof was already used for a purchase' };
   }
 
   // A freshly confirmed transaction can take a moment to appear via
@@ -67,6 +106,7 @@ export async function verifyPayment({
   }
 
   seenSignatures.add(signature);
+  await recordRedemption(signature);
   return { ok: true, slot: transaction.slot, settledAmount: delta };
 }
 

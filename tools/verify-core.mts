@@ -160,6 +160,56 @@ try {
     ok('a failed settlement reports its error', threw);
     ok('the agent can buy again after a failure', next === 'ran', String(next));
   }
+
+  console.log('\nC. Ledger retention');
+
+  const { spentToday } = await import('../lib/agent');
+  const { writeDocument } = await import('../lib/persist');
+
+  // The daily budget is a rolling 24h sum over the ledger, so trimming by count
+  // can drop settled rows the window still counts and the agent then believes it
+  // spent less than it did.
+  {
+    const now = Date.now();
+    const at = (hoursAgo: number) => new Date(now - hoursAgo * 60 * 60 * 1000).toISOString();
+    const settledRow = (index: number) => ({
+      id: `retention-settled-${index}`,
+      runId: 'retention',
+      agentId: 'retention-agent',
+      at: at(12),
+      serviceId: 'market-intel',
+      serviceName: 'Signal Search',
+      price: 1_000,
+      decision: 'settled' as const,
+    });
+    const refusalRow = (index: number, hoursAgo = 0) => ({
+      id: `retention-refusal-${index}`,
+      runId: 'retention',
+      agentId: 'retention-agent',
+      at: at(hoursAgo),
+      serviceId: 'summarize',
+      serviceName: 'Summarizer',
+      price: 1_000,
+      decision: 'refused' as const,
+      reason: 'refused by policy',
+    });
+
+    // 120 settled rows from earlier today, then 400 newer refusals, which is how
+    // a burst of refusals pushes real spend out of a count-limited document.
+    const seeded = [
+      ...Array.from({ length: 400 }, (_, index) => refusalRow(index)),
+      ...Array.from({ length: 120 }, (_, index) => settledRow(index)),
+      refusalRow(999, 72), // three days old, outside the retention window
+    ];
+    await writeDocument('ledger', seeded);
+    await appendLedger(refusalRow(1000));
+
+    const after = await getLedger();
+    const spent = spentToday(after, 'retention-agent');
+    ok('settled rows inside the window survive a refusal burst', spent === 120_000, `spent=${spent}`);
+    ok('rows outside the window are dropped', !after.some((row) => row.id === 'retention-refusal-999'), 'three-day-old row survived');
+    ok('the ledger is still newest first', after[0]?.id === 'retention-refusal-1000', String(after[0]?.id));
+  }
 } finally {
   process.chdir(originalCwd);
   rmSync(sandbox, { recursive: true, force: true });

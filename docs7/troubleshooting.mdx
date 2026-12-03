@@ -26,10 +26,12 @@ your agent.
 That is the product working. The row gives the exact limit in words. Raise the limit in **Limits** if
 the purchase was legitimate; an agent cannot raise it for itself.
 
-## The signal vendor shows "cached snapshot"
+## The signal vendor returns no signals
 
-The live source was unreachable, so a cached set was served and labelled. It never claims a fetch it
-did not make. Re-run when the network is back for live results.
+The source had nothing relevant for that query. The vendor returns an empty result and says so
+rather than showing unrelated threads, and there is no cached copy to fall back on. The purchase still
+settled, because settlement happens before the vendor runs; an empty result is never padded with
+invented data.
 
 ## Settlement is slow
 

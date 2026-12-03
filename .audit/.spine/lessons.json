@@ -1,0 +1,12 @@
+[
+  {
+    "key": "patching source files with powershell set content",
+    "trigger": "patching source files with PowerShell Set-Content",
+    "correction": "Never rewrite source files with PowerShell text replacement. Use the edit or write tools. Set-Content produced a Proof.tsx that Turbopack could not read and the failure surfaced only as 'failed to convert rope into string' with no filename; the webpack build named the file.",
+    "check": "Build with pnpm build after any source edit (Turbopack), and use pnpm exec next build --webpack to get a filename when the Turbopack parse error is opaque.",
+    "sightings": 1,
+    "firstAt": 1796292274448,
+    "lastAt": 1796292274448,
+    "escalated": false
+  }
+]

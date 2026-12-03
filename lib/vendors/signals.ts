@@ -3,8 +3,12 @@
  *
  * "Market intel" used to be a hardcoded dataset, which made the demo's whole
  * chain a claim rather than a fact. This fetches real, live public discussion
- * at call time — the thing an agent would actually pay for — and says so when
- * it has to fall back to a cached snapshot.
+ * at call time — the thing an agent would actually pay for.
+ *
+ * There is no cached snapshot. A snapshot served after the source failed made a
+ * failed fetch look like a confident answer about the same subject, so when the
+ * source is unreachable or has nothing relevant the result says `none` and the
+ * caller is told exactly that.
  */
 export interface Signal {
   title: string;

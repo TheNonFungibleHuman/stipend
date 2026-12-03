@@ -229,7 +229,7 @@ lib/
   guard.ts                     rate limits and per-caller identity
   persist.ts                   storage seam: Upstash Redis when configured, files otherwise
   mcp.ts                       the MCP tool layer both transports share
-  vendors/signals.ts           live signal fetch with a labelled cached fallback
+  vendors/signals.ts           live signal fetch; an honest empty result when the source has nothing
   agents.ts                    agent records: keypair, two tokens, policy
 mcp/stipend-mcp.mjs            MCP stdio bridge: forwards JSON-RPC to /api/mcp
 docs7/                         the public docs site source (Docs7)
@@ -240,7 +240,7 @@ docs7/                         the public docs site source (Docs7)
 | Real | Not real |
 | --- | --- |
 | Every settlement, signature, balance change and refusal on devnet | The demo stablecoin (`dUSD`), minted by the treasury |
-| Live signals fetched from the source at call time | The cached snapshot, served only when that source is unreachable — and labelled |
+| Live signals fetched from the source at call time | A cached fallback: when the source is unreachable or has nothing, the vendor returns nothing and says so |
 | Model-written notes and memos | |
 | The refusals, which produce no signature at all | |
 

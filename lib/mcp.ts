@@ -377,6 +377,18 @@ export async function callTool(
     const output = result.data?.output;
     remember(`signals:${context.agentId ?? 'anon'}`, output);
     const signals = Array.isArray(output?.signals) ? output.signals : [];
+
+    if (signals.length === 0) {
+      // Settlement happens before the vendor runs, so an empty result is a paid
+      // call that returned nothing. Saying "success" here would let an agent
+      // build on no data, which is worse than saying both true things.
+      const cost = result.price ? `the ${usd(result.price)} purchase settled` : 'nothing was charged';
+      return text(
+        `the source found nothing for "${query}". ${cost}, and no signals were returned. Try a broader query.${receiptLine(result)}`,
+        true,
+      );
+    }
+
     const header = `${signals.length} live signals (${output?.source ?? 'live'}) for "${query}"`;
     const body = signals
       .map(

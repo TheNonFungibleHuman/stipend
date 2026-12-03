@@ -74,15 +74,34 @@ export async function getLedger(): Promise<LedgerEntry[]> {
   return Array.isArray(stored) ? stored : [];
 }
 
+/**
+ * How much ledger history survives.
+ *
+ * Retention is by age, not by row count. The daily budget is a rolling 24 hour
+ * sum over these rows, so trimming to "the newest N" could drop settled rows that
+ * the window still counts, and the agent would believe it had spent less than it
+ * had. The count is only a guard against an unbounded document after a very long
+ * run of refusals.
+ */
+const RETENTION_MS = 48 * 60 * 60 * 1000;
+const RETENTION_MAX = 2_000;
+
 export async function appendLedger(entry: LedgerEntry): Promise<void> {
   // Read-modify-write inside the lock so two concurrent settlements cannot drop
   // each other's row.
   await withStoreLock(async () => {
     const ledger = await readDocument<LedgerEntry[]>('ledger', []);
     ledger.unshift(entry);
-    // The demo cares about the last few hundred calls; the file should not grow forever.
-    if (ledger.length > 300) ledger.length = 300;
-    await writeDocument('ledger', ledger);
+
+    const cutoff = Date.now() - RETENTION_MS;
+    const kept = ledger.filter((row) => {
+      const at = Date.parse(row.at);
+      // An unreadable timestamp is kept: losing money history is worse than a
+      // row that outlives the window.
+      return !Number.isFinite(at) || at > cutoff;
+    });
+    if (kept.length > RETENTION_MAX) kept.length = RETENTION_MAX;
+    await writeDocument('ledger', kept);
   });
 }
 

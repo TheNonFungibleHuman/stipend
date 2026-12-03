@@ -14,7 +14,7 @@
     "mcp:verify:live": "tsx tools/mcp-verify.mts --http",
     "mcp:sdk-check": "tsx tools/mcp-sdk-check.mts",
     "verify": "pnpm typecheck && tsx tools/verify-core.mts && tsx tools/mcp-verify.mts",
-    "verify:live": "tsx tools/mcp-verify.mts --http && tsx tools/mcp-sdk-check.mts && node tools/auth-check.mjs && node tools/landing-check.mjs",
+    "verify:live": "tsx tools/mcp-verify.mts --http && tsx tools/mcp-sdk-check.mts && node tools/auth-check.mjs && node tools/landing-check.mjs && node tools/replay-check.mjs",
     "smoke": "tsx tools/smoke.ts"
   },
   "dependencies": {

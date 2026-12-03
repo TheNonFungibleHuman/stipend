@@ -27,7 +27,7 @@ export interface RunStep {
   computeMs?: number;
   output?: unknown;
   engine?: 'fetch' | 'model' | 'deterministic';
-  source?: 'live' | 'cached';
+  source?: 'live' | 'none';
   note?: string;
   model?: string;
   cardFee?: number;
@@ -322,7 +322,7 @@ async function execute(
         const payload = result.data as {
           output?: unknown;
           engine?: 'fetch' | 'model' | 'deterministic';
-          source?: 'live' | 'cached';
+          source?: 'live' | 'none';
           note?: string;
           model?: string;
           computeMs?: number;

@@ -148,7 +148,7 @@ export function RunSteps({ run }: { run: Run | null }) {
                           ? 'read from the live source'
                           : 'written from a fixed template'}
                       {step.computeMs !== undefined && ` in ${Math.round(step.computeMs / 100) / 10}s`}
-                      {step.source === 'cached' && ' · saved copy, source was unreachable'}
+                      {step.source === 'none' && ' · the source had nothing for this query'}
                     </p>
                   </>
                 )}
