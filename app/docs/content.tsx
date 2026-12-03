@@ -465,6 +465,10 @@ POST /api/paid/market-intel
         {p(
           'That is the product working. The row gives the exact limit in words. Raise the limit in Limits if the purchase was legitimate; an agent cannot raise it for itself.',
         )}
+        {h('A purchase response was lost')}
+        {p(
+          'Retrying the same call is safe for two minutes: an identical purchase (same agent, same service, same query) reuses the previous result and charges nothing, and the reply says it was reused. Wait longer than that and it becomes a new purchase, so check the ledger first. STIPEND_REUSE_PURCHASE_SECONDS sets the window.',
+        )}
         {h('The signal vendor returns no signals')}
         {p(
           'The source had nothing relevant for that query. The vendor returns an empty result and says so rather than showing unrelated threads, and there is no cached copy to fall back on. The purchase still settled, because settlement happens before the vendor runs; an empty result is never padded with invented data.',

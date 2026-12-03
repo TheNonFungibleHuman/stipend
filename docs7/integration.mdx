@@ -1,6 +1,6 @@
 ---
 title: Connect your agent
-description: Three ways to attach a real agent — a paste-able prompt, an MCP config, or raw HTTP.
+description: Three ways to attach a real agent — a hosted MCP endpoint, a stdio bridge, or raw HTTP.
 ---
 
 Each agent has **two keys**, and they are not interchangeable:
@@ -12,21 +12,14 @@ Each agent has **two keys**, and they are not interchangeable:
 
 Both are in the **Agent** panel of the console, behind Reveal and Copy.
 
-## Option 1 — paste a prompt (recommended)
+## Option 1 — point your agent at the MCP endpoint (recommended)
 
-The console prints a prompt pre-filled with your keys. Give it to any tool-capable agent and it
-configures the MCP server itself:
+The four tools are a remote MCP server on the deployment itself, so there is nothing to download.
+Register the URL with the agent's owner key:
 
 ```text
-Add a tool server called "stipend" to my MCP configuration.
-
-Transport: stdio
-Command: node
-Args: ["/path/to/mcp/stipend-mcp.mjs"]
-Environment:
-  STIPEND_URL=https://stipend-delta.vercel.app
-  STIPEND_AGENT_ID=<your agent id>
-  STIPEND_AGENT_TOKEN=<your owner key>
+URL:    https://stipend-delta.vercel.app/api/mcp
+Header: Authorization: Bearer <your owner key>
 
 It provides four tools: agent_status, buy_signals, buy_notes, buy_brief.
 Call agent_status first when you are unsure about budget. Use buy_signals when I ask what
@@ -34,17 +27,41 @@ people are currently saying about a topic. If a call is refused, do not retry it
 refusal reason instead.
 ```
 
-## Option 2 — MCP config
+Clients that take a JSON config (Cursor, Claude Desktop, opencode, DSH):
+
+```json
+{
+  "mcpServers": {
+    "stipend": {
+      "url": "https://stipend-delta.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <your owner key>"
+      }
+    }
+  }
+}
+```
+
+The token authorises spending from **that agent's wallet only**, and every call still goes through
+the policy — a remote server is not a weaker guarantee than a local one, because the money moves on
+chain either way.
+
+## Option 2 — if your client only speaks stdio
+
+A single-file, dependency-free bridge is published alongside the app:
+
+```bash
+curl -fsSL https://stipend-delta.vercel.app/stipend-mcp.mjs -o stipend-mcp.mjs
+```
 
 ```json
 {
   "mcpServers": {
     "stipend": {
       "command": "node",
-      "args": ["/path/to/mcp/stipend-mcp.mjs"],
+      "args": ["/absolute/path/to/stipend-mcp.mjs"],
       "env": {
         "STIPEND_URL": "https://stipend-delta.vercel.app",
-        "STIPEND_AGENT_ID": "<your agent id>",
         "STIPEND_AGENT_TOKEN": "<your owner key>"
       }
     }
@@ -52,12 +69,14 @@ refusal reason instead.
 }
 ```
 
-The server is one dependency-free file. It makes no network calls except to the deployment URL, and it
-holds no key material of its own.
+It is a bridge: it forwards the same JSON-RPC messages to `/api/mcp`, so both transports expose
+identical tools, prices and wording. It makes no network calls except to that URL, and it holds no
+key material of its own. `STIPEND_AGENT_ID` is still accepted for compatibility with older configs,
+but the token already identifies the agent, so it is not required.
 
 ## Option 3 — raw HTTP
 
-If you would rather not use MCP, the same handshake is two requests:
+If you would rather not use MCP, the same handshake is three requests:
 
 ```bash
 # 1 · ask — a 402 comes back with a price
@@ -66,13 +85,13 @@ curl -X POST https://stipend-delta.vercel.app/api/paid/market-intel \
   -H "content-type: application/json" \
   -d '{"query":"what are people saying about usage-based pricing"}'
 
-# 2 · authorise against the caps; 403 means refused
+# 2 · authorise against the caps; 403 means refused and nothing was signed
 curl -X POST https://stipend-delta.vercel.app/api/agents/$AGENT_ID/authorize \
   -H "x-agent-token: $TOKEN" \
   -H "content-type: application/json" \
   -d '{"serviceId":"market-intel"}'
 
-# 3 · retry with proof
+# 3 · retry with proof; the vendor re-reads the chain, then returns data
 curl -X POST https://stipend-delta.vercel.app/api/paid/market-intel \
   -H "x-agent-token: $TOKEN" \
   -H "x-payment: $PAYMENT_HEADER" \

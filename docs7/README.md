@@ -33,7 +33,7 @@ Free plan covers up to three sites, including a custom domain.
 | `index` | Get started | what it is, the two guarantees, what it is not |
 | `get-started` | Get started | the web flow: create → limits → fund → run |
 | `how-it-works` | Get started | the handshake, verification, receipts |
-| `integration` | Guides | paste-a-prompt, MCP config, raw HTTP, sharing |
+| `integration` | Guides | hosted MCP endpoint, stdio bridge, raw HTTP, sharing |
 | `use-cases` | Guides | six things an agent can buy per call |
 | `best-practices` | Guides | limits, refusals, allowlists, demo discipline |
 | `tools` | Reference | the four MCP tools and their costs |

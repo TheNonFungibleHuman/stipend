@@ -3311,8 +3311,8 @@ a.key {
 
 .docs__navlabel {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--silk-faint);
   margin-bottom: 8px;
@@ -3343,17 +3343,18 @@ a.key {
 }
 
 .docs__main {
-  max-width: 74ch;
+  max-width: 66ch;
   padding-bottom: 40px;
 }
 
-.docs__eyebrow {
-  margin: 0 0 10px;
+/* The page position used to be a tracked kicker above the title, the shape the
+   UI gate flags on sight. It is a caption under the lede now. */
+.docs__meta {
+  margin: 0 0 18px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--lamp-warn);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--silk-faint);
 }
 
 .docs__h1 {
@@ -3390,6 +3391,8 @@ a.key {
   font-size: 14px;
   line-height: 1.72;
   color: var(--silk-dim);
+  max-width: 62ch;
+  text-wrap: pretty;
 }
 
 .docs__p strong,
@@ -3430,16 +3433,16 @@ a.key {
   margin: 0 0 18px;
   padding: 14px 16px;
   border: var(--hair);
-  border-left: 2px solid var(--lamp-ok);
+  border-top: 2px solid var(--lamp-ok);
   background: rgba(127, 224, 166, 0.06);
-  border-radius: 2px;
+  border-radius: 0;
   font-size: 13px;
   line-height: 1.65;
   color: var(--silk-dim);
 }
 
 .docs__callout--warn {
-  border-left-color: var(--lamp-warn);
+  border-top-color: var(--lamp-warn);
   background: rgba(255, 194, 75, 0.07);
 }
 

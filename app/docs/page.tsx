@@ -9,7 +9,6 @@ export default function DocsIndex() {
         <DocsNav active="introduction" />
       </aside>
       <article className="docs__main">
-        <p className="docs__eyebrow">Stipend documentation</p>
         <h1 className="docs__h1">Everything you need to put a budget on an agent</h1>
         <p className="docs__lede">
           Start with the introduction, or jump straight to the part you came for.

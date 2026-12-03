@@ -27,11 +27,11 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
         <DocsNav active={page.slug} />
       </aside>
       <article className="docs__main">
-        <p className="docs__eyebrow">
-          Doc {String(index + 1).padStart(2, '0')} of {String(DOCS.length).padStart(2, '0')}
-        </p>
         <h1 className="docs__h1">{page.title}</h1>
         <p className="docs__lede">{page.summary}</p>
+        <p className="docs__meta">
+          Doc {String(index + 1).padStart(2, '0')} of {String(DOCS.length).padStart(2, '0')}
+        </p>
         {page.body}
         <nav className="docs__pager">
           {next ? (

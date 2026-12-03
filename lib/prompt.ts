@@ -37,35 +37,3 @@ export function agentConfig(input: { origin: string; token: string }): string {
   }
 }`;
 }
-
-export function agentHttpExample(input: { origin: string; token: string }): string {
-  return `// Ask for a price. Nothing is charged yet.
-const ask = await fetch('${input.origin}/api/paid/market-intel', {
-  method: 'POST',
-  headers: {
-    'content-type': 'application/json',
-    'x-agent-token': '${input.token}',
-  },
-  body: JSON.stringify({ query: 'usage-based pricing for AI tools' }),
-});
-// ask.status === 402, with a price in the body.
-
-// Pay for it. This signs a transfer from your Stipend wallet.
-const auth = await fetch('${input.origin}/api/agents/${'<agent id>'}/authorize', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-agent-token': '${input.token}' },
-  body: JSON.stringify({ serviceId: 'market-intel', query: 'usage-based pricing for AI tools' }),
-});
-
-// Repeat the first call with the payment proof attached.
-const paid = await fetch('${input.origin}/api/paid/market-intel', {
-  method: 'POST',
-  headers: {
-    'content-type': 'application/json',
-    'x-agent-token': '${input.token}',
-    'x-payment': auth.header,
-  },
-  body: JSON.stringify({ query: 'usage-based pricing for AI tools' }),
-});
-// 200 with the data and a receipt.`;
-}

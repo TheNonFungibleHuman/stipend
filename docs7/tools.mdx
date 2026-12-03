@@ -61,6 +61,18 @@ refused by policy: $5.00 is over the $0.10 per-call cap
 No money moved, no signature exists, and the ledger has a `refused` row. Do not retry — report the
 reason.
 
+## Retrying
+
+An identical call (same agent, same service, same query) inside two minutes reuses the previous
+purchase instead of paying again. The result says so:
+
+```text
+— reused the purchase from 8s ago; nothing further was charged
+```
+
+That is what makes a retry after a lost response safe. `STIPEND_REUSE_PURCHASE_SECONDS` changes the
+window, and `0` turns reuse off so every call is a new purchase.
+
 ## Chaining
 
 `buy_notes` and `buy_brief` use whatever was bought earlier in the session. A typical run is
