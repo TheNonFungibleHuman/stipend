@@ -22,9 +22,17 @@ export type PaidCallResult =
       signature: string;
       settleMs: number;
       verifyMs: number;
+      agentBalanceAfter: number;
     }
-  | { status: 'refused'; quote: Quote; code: string; reason: string }
-  | { status: 'error'; reason: string; quote?: Quote };
+  | { status: 'refused'; quote: Quote; code: string; reason: string; agentBalance: number | null }
+  | {
+      status: 'error';
+      reason: string;
+      quote?: Quote;
+      agentBalance: number | null;
+      /** Present when the money moved but the response did not arrive. */
+      signature?: string;
+    };
 
 export interface PaidCallInput {
   baseUrl: string;
@@ -36,11 +44,34 @@ export interface PaidCallInput {
   /** The agent's own token, presented so the vendor can attribute the call. */
   agentToken?: string;
   policy: Policy;
+  /** Fallbacks used only when `refresh` is not supplied. */
   spentToday: number;
   agentBalance: number;
   agent: Keypair;
   treasury: Keypair;
   mint: PublicKey;
+  /**
+   * Re-reads the two numbers the policy needs, called immediately before signing
+   * and inside the caller's lock. A run reads spend once at the start otherwise,
+   * so two steps that overlap both pass the same budget check.
+   */
+  refresh?: () => Promise<{ spentToday: number; agentBalance: number }>;
+  /**
+   * Serialises the decision, the signature and the record with every other
+   * purchase by this agent. Pass `withSpendLock(agentId, fn)` from lib/locks.
+   */
+  aroundSign?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Runs inside the lock the moment the signature exists. The spend must be
+   * recorded here, before the lock is released, or the next reader sees a ledger
+   * that does not know about this purchase.
+   */
+  onSigned?: (signed: {
+    signature: string;
+    settleMs: number;
+    price: number;
+    agentBalanceAfter: number;
+  }) => Promise<void>;
 }
 
 const paymentHeader = (payload: Record<string, unknown>): string =>
@@ -142,32 +173,71 @@ export async function paidCall(input: PaidCallInput): Promise<PaidCallResult> {
         code: body.code ?? 'off-topic',
         reason: body.reason ?? body.error ?? 'the vendor refused this request',
         quote: { serviceId: input.serviceId, price: 0 } as Quote,
+        agentBalance: null,
       };
     }
-    return { status: 'error', reason: `expected a 402 from ${input.serviceId}, got ${response.status}` };
+    return {
+      status: 'error',
+      reason: `expected a 402 from ${input.serviceId}, got ${response.status}`,
+      agentBalance: null,
+    };
   }
 
-  const decision = evaluate({
-    policy: input.policy,
-    serviceId: quote.serviceId,
-    price: quote.price,
-    spentToday: input.spentToday,
-    agentBalance: input.agentBalance,
-    payee: quote.payee,
-  });
-  if (!decision.allowed) {
-    return { status: 'refused', quote, code: decision.code, reason: decision.message };
+  const decideAndSign = async () => {
+    const fresh = input.refresh
+      ? await input.refresh()
+      : { spentToday: input.spentToday, agentBalance: input.agentBalance };
+
+    const decision = evaluate({
+      policy: input.policy,
+      serviceId: quote.serviceId,
+      price: quote.price,
+      spentToday: fresh.spentToday,
+      agentBalance: fresh.agentBalance,
+      payee: quote.payee,
+    });
+    if (!decision.allowed) {
+      return { kind: 'refused' as const, decision, agentBalance: fresh.agentBalance };
+    }
+
+    const { signature, settleMs } = await settle({
+      serviceId: quote.serviceId,
+      price: quote.price,
+      runId: input.runId,
+      agent: input.agent,
+      treasury: input.treasury,
+      mint: input.mint,
+      payee: new PublicKey(quote.payee),
+    });
+
+    const agentBalanceAfter = fresh.agentBalance - quote.price;
+    if (input.onSigned) {
+      await input.onSigned({ signature, settleMs, price: quote.price, agentBalanceAfter });
+    }
+    return { kind: 'settled' as const, signature, settleMs, agentBalanceAfter };
+  };
+
+  let signed: Awaited<ReturnType<typeof decideAndSign>>;
+  try {
+    signed = input.aroundSign ? await input.aroundSign(decideAndSign) : await decideAndSign();
+  } catch (error) {
+    return {
+      status: 'error',
+      reason: error instanceof Error ? error.message : String(error),
+      quote,
+      agentBalance: null,
+    };
   }
 
-  const { signature, settleMs } = await settle({
-    serviceId: quote.serviceId,
-    price: quote.price,
-    runId: input.runId,
-    agent: input.agent,
-    treasury: input.treasury,
-    mint: input.mint,
-    payee: new PublicKey(quote.payee),
-  });
+  if (signed.kind === 'refused') {
+    return {
+      status: 'refused',
+      quote,
+      code: signed.decision.code,
+      reason: signed.decision.message,
+      agentBalance: signed.agentBalance,
+    };
+  }
 
   const paidUrlWithProof = paidUrl(input);
   const verifyStarted = Date.now();
@@ -177,7 +247,7 @@ export async function paidCall(input: PaidCallInput): Promise<PaidCallResult> {
     headers: headersFor(input, {
       [PAYMENT_HEADER]: paymentHeader({
         serviceId: quote.serviceId,
-        signature,
+        signature: signed.signature,
         amount: quote.price,
         runId: input.runId,
       }),
@@ -187,15 +257,35 @@ export async function paidCall(input: PaidCallInput): Promise<PaidCallResult> {
 
   if (!paid.ok) {
     const detail = await paid.text();
-    return { status: 'error', quote, reason: `service rejected payment: ${paid.status} ${detail.slice(0, 160)}` };
+    return {
+      status: 'error',
+      quote,
+      reason: `service rejected payment: ${paid.status} ${detail.slice(0, 160)}`,
+      agentBalance: signed.agentBalanceAfter,
+      signature: signed.signature,
+    };
+  }
+
+  let data: unknown;
+  try {
+    data = await paid.json();
+  } catch {
+    return {
+      status: 'error',
+      quote,
+      reason: 'the vendor returned a malformed response after settlement',
+      agentBalance: signed.agentBalanceAfter,
+      signature: signed.signature,
+    };
   }
 
   return {
     status: 'settled',
     quote,
-    data: await paid.json(),
-    signature,
-    settleMs,
+    data,
+    signature: signed.signature,
+    settleMs: signed.settleMs,
     verifyMs: Date.now() - verifyStarted,
+    agentBalanceAfter: signed.agentBalanceAfter,
   };
 }

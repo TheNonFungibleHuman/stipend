@@ -4,6 +4,7 @@ import { keypairFor, pickAgent, type AgentRecord } from './agents';
 import { bootstrap, tokenBalanceOf } from './bootstrap';
 import { serviceById, type Policy } from './config';
 import { llmLabel } from './llm';
+import { withSpendLock } from './locks';
 import { paidCall, type Quote } from './pay';
 import { cardFeeFor } from './policy';
 import { readDocument, writeDocument } from './persist';
@@ -244,12 +245,8 @@ async function execute(
   // not quietly refilled. Funding is an operator action.
   const { treasury } = await wallets();
   const agentKeypair = keypairFor(agent);
-  const ledger = await getLedger();
-  let spent = spentToday(ledger, agent.id);
 
   run.policy = agent.policy;
-
-  const currentBalance = await tokenBalanceOf(mint, agentKeypair.publicKey);
 
   const performStep = async (
     index: number,
@@ -275,10 +272,6 @@ async function execute(
     // Each step consumes whatever the previous step bought. Steps that share the
     // same input can run at once, which is how the two model calls overlap.
 
-    // Balance is read once before the loop and decremented as we spend; a fresh
-    // RPC read per step cost ~200ms each and told us nothing new.
-    let balance = currentBalance;
-
     try {
       step.status = 'settling';
       const result = await paidCall({
@@ -289,11 +282,40 @@ async function execute(
         context,
         agentToken: agent.token,
         policy: agent.policy,
-        spentToday: spent,
-        agentBalance: balance,
+        // Superseded by refresh below; kept for the non-locking path.
+        spentToday: 0,
+        agentBalance: 0,
         agent: agentKeypair,
         treasury,
         mint,
+        // Spend and balance are read inside the lock, right before signing. The
+        // run used to read spend once at the start, so two overlapping steps both
+        // passed the same budget check and the run could cross its own cap.
+        refresh: async () => {
+          const [balanceNow, ledgerNow] = await Promise.all([
+            tokenBalanceOf(mint, agentKeypair.publicKey),
+            getLedger(),
+          ]);
+          return { spentToday: spentToday(ledgerNow, agent.id), agentBalance: balanceNow };
+        },
+        aroundSign: (fn) => withSpendLock(agent.id, fn),
+        // Recorded inside the lock: the next reader must see this purchase.
+        onSigned: async ({ signature, settleMs, price, agentBalanceAfter }) => {
+          await appendLedger({
+            id: `${run.id}-${index}`,
+            runId: run.id,
+            agentId: agent.id,
+            at: new Date().toISOString(),
+            serviceId,
+            serviceName: definition.name,
+            price,
+            decision: 'settled',
+            signature,
+            settleMs,
+            agentBalanceAfter,
+            cardFee: cardFeeFor(price),
+          });
+        },
       });
 
       if (result.status === 'settled') {
@@ -317,24 +339,7 @@ async function execute(
         step.source = payload.source;
         step.note = payload.note;
         step.price = result.quote.price;
-        spent += result.quote.price;
-        balance -= result.quote.price;
         run.spend += result.quote.price;
-
-        await appendLedger({
-          id: `${run.id}-${index}`,
-          runId: run.id,
-          agentId: agent.id,
-          at: new Date().toISOString(),
-          serviceId,
-          serviceName: definition.name,
-          price: result.quote.price,
-          decision: 'settled',
-          signature: result.signature,
-          settleMs: result.settleMs,
-          agentBalanceAfter: balance,
-          cardFee: cardFeeFor(result.quote.price),
-        });
       } else if (result.status === 'refused') {
         step.status = 'denied';
         step.reason = result.reason;
@@ -351,13 +356,16 @@ async function execute(
           price: result.quote.price,
           decision: 'refused',
           reason: result.reason,
-          agentBalanceAfter: balance,
+          agentBalanceAfter: result.agentBalance ?? undefined,
           cardFee: cardFeeFor(result.quote.price),
         });
       } else {
         step.status = 'error';
-        step.reason = result.reason;
+        step.reason = result.signature
+          ? `${result.reason} (paid, tx ${result.signature})`
+          : result.reason;
         step.quote = result.quote;
+        if (result.signature) step.signature = result.signature;
         await appendLedger({
           id: `${run.id}-${index}`,
           runId: run.id,
@@ -368,7 +376,8 @@ async function execute(
           price: result.quote?.price ?? definition.price,
           decision: 'error',
           reason: result.reason,
-          agentBalanceAfter: balance,
+          agentBalanceAfter: result.agentBalance ?? undefined,
+          signature: result.signature,
         });
       }
     } catch (error) {
