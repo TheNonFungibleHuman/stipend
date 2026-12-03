@@ -9,7 +9,7 @@ import { Scenario } from './components/Scenario';
 export const metadata = {
   title: 'Stipend — give your agent a budget, not your keys',
   description:
-    'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs one call at a time, and the receipts settle on Solana in about half a second.',
+    'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs one call at a time, and the receipts settle on Solana in about a tenth of a second.',
 };
 
 const CONSOLE_PANELS = [

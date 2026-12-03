@@ -11,7 +11,7 @@ const meter = Martian_Mono({ subsets: ['latin'], variable: '--font-meter', displ
 export const metadata: Metadata = {
   title: 'Stipend — a budget for your agent, on Solana',
   description:
-    'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs, one call at a time, and the receipts settle on Solana in about half a second.',
+    'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs, one call at a time, and the receipts settle on Solana in about a tenth of a second.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
