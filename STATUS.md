@@ -17,7 +17,8 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 ## State
 
 - **Deployed.** Production is `https://stipend-delta.vercel.app`, aliased from
-  `dpl_BATXAFk1VABmA2DsTY6qhsPADRL8` (serverless chain + docs gate) on top of
+  `dpl_A9p7zqParJzk58P1HLhC4XifG67z` (docs redirect + onboarding rail) on top of
+  `dpl_BATXAFk1VABmA2DsTY6qhsPADRL8` (serverless chain + docs gate),
   `dpl_4zfedxQ2uMCCmUqkgWUk8buzi4pq` (retry reuse),
   `dpl_AQ5oTZH2529TbhPxixdMLDp8Pyij` (accessibility pass),
   `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state),
