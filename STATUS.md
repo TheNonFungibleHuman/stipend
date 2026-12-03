@@ -17,10 +17,14 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 ## State
 
 - **Deployed.** Production is `https://stipend-delta.vercel.app`, aliased from
-  `dpl_AQ5oTZH2529TbhPxixdMLDp8Pyij` (the accessibility pass) on top of
+  `dpl_4zfedxQ2uMCCmUqkgWUk8buzi4pq` (retry reuse) on top of
+  `dpl_AQ5oTZH2529TbhPxixdMLDp8Pyij` (accessibility pass),
   `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state),
   `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (metadata) and
   `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX` (the hardening batch).
+- **A retry cannot pay twice.** Verified on production, not just locally: one purchase charged $0.04,
+  an identical repeat call returned the same data with "reused the purchase from 1s ago", and spend
+  did not move. `STIPEND_REUSE_PURCHASE_SECONDS` sets the window; `0` disables reuse.
 - **The interface passes the house UI gate.** `impeccable detect` reports 0 anti-patterns and exits 0
   on both the landing and the console, locally and against the deployed build. It started at 40 and
   81 findings on those pages.
@@ -28,9 +32,9 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
   its owner key (13 agents, 12 personal). It now returns the public demo agent only, and
   `/api/agents` returns no key field at all.
 - **Verified against the public URL**, not just locally: 82 of 82 MCP conformance checks, the
-  reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and a real devnet
-  purchase settled through the hosted MCP.
-- `pnpm verify` runs 13 + 68 checks offline; `pnpm verify:live` runs five suites against a running
+  reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and real devnet
+  purchases through the hosted MCP.
+- `pnpm verify` runs 13 + 73 checks offline; `pnpm verify:live` runs five suites against a running
   server. `auth-check.mjs` asserts loopback behaviour, so it is a local check and is expected to fail
   when pointed at the deployment.
 - MCP: one tool implementation in `lib/mcp.ts`; the hosted route is a thin adapter and the published
@@ -43,12 +47,12 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 
 ## Network note
 
-From this machine the `stipend-delta.vercel.app` alias sometimes resolves to Vercel's
-`216.198.79.67 / 64.29.17.67` edge pair and those connections time out, while the immutable deployment
-URL (`stipend-*.vercel.app`) and the same alias fetched through another egress answer in under a
-second. Vercel's alias table shows the alias points at the current deployment, so this is a path or
-edge issue, not the app. If a local check times out, retry or use the deployment URL before suspecting
-the build.
+Vercel publishes each name on two anycast pairs. From this machine one pair
+(`216.198.79.67` / `64.29.17.67`) times out while the other
+(`216.198.79.131` / `64.29.17.131`) answers in under a second, and DNS rotates which pair a name gets,
+so the same URL can work one minute and time out the next. Confirmed that the pairs behave this way for
+the app: pinning the working pair and sending the deployment hostname verified production end to end.
+If a check times out locally, retry, or pin the working IP before suspecting the build.
 
 ## Next, and what it needs
 
