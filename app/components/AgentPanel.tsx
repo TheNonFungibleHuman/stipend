@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ChainSnapshot, PublicAgent } from '../types';
 import { shortAddress, usd } from '../types';
 import { agentPrompt } from '@/lib/prompt';
@@ -40,6 +40,18 @@ export function AgentPanel({ agent, snapshot, baseUrl, readOnly, onFund, funding
   const [revealed, setRevealed] = useState(false);
   const [payee, setPayee] = useState('');
   const [tab, setTab] = useState<'prompt' | 'config' | 'http'>('prompt');
+  const tabRefs = useRef<Partial<Record<'prompt' | 'config' | 'http', HTMLButtonElement | null>>>({});
+
+  /** The tab pattern expects arrow keys to move between tabs, not just Tab. */
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const order = ['prompt', 'config', 'http'] as const;
+    const offset = event.key === 'ArrowRight' ? 1 : order.length - 1;
+    const next = order[(order.indexOf(tab) + offset) % order.length];
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  };
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const ownerUrl = `${origin}/app?token=${agent.token}`;
   const viewUrl = `${origin}/app?view=${agent.viewToken}`;
@@ -232,10 +244,21 @@ const { output, receipt } = await paid.json();`;
           block only appears on the demo, where it is the only place to see it. */}
       {!readOnly && agent.demo && (
       <div className="agentpanel__wire">
-        <div className="agentpanel__tabs" role="tablist" aria-label="How to connect your agent">
+        <div
+          className="agentpanel__tabs"
+          role="tablist"
+          aria-label="How to connect your agent"
+          onKeyDown={onTabKeyDown}
+        >
           <button
             role="tab"
+            id="agent-tab-prompt"
+            aria-controls="agent-wire-panel"
             aria-selected={tab === 'prompt'}
+            tabIndex={tab === 'prompt' ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.prompt = node;
+            }}
             className={`switch${tab === 'prompt' ? ' switch--armed' : ''}`}
             onClick={() => setTab('prompt')}
           >
@@ -243,7 +266,13 @@ const { output, receipt } = await paid.json();`;
           </button>
           <button
             role="tab"
+            id="agent-tab-config"
+            aria-controls="agent-wire-panel"
             aria-selected={tab === 'config'}
+            tabIndex={tab === 'config' ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.config = node;
+            }}
             className={`switch${tab === 'config' ? ' switch--armed' : ''}`}
             onClick={() => setTab('config')}
           >
@@ -251,7 +280,13 @@ const { output, receipt } = await paid.json();`;
           </button>
           <button
             role="tab"
+            id="agent-tab-http"
+            aria-controls="agent-wire-panel"
             aria-selected={tab === 'http'}
+            tabIndex={tab === 'http' ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.http = node;
+            }}
             className={`switch${tab === 'http' ? ' switch--armed' : ''}`}
             onClick={() => setTab('http')}
           >
@@ -259,7 +294,8 @@ const { output, receipt } = await paid.json();`;
           </button>
         </div>
 
-        <div className="agentpanel__codewrap">
+        <div role="tabpanel" id="agent-wire-panel" aria-labelledby={`agent-tab-${tab}`}>
+          <div className="agentpanel__codewrap">
           <pre className="wire__body">{active}</pre>
           <CopyButton value={active} label="Copy block" />
         </div>
@@ -292,6 +328,7 @@ const { output, receipt } = await paid.json();`;
             inside the caps.
           </p>
         )}
+        </div>
       </div>
       )}
     </section>

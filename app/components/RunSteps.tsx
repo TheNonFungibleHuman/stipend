@@ -85,7 +85,11 @@ export function RunSteps({ run }: { run: Run | null }) {
 
       {done.length === 0 && !current && (
         <p className="empty-row">
-          {run.status === 'running' ? 'starting the run…' : 'Nothing was bought.'}
+          {run.status === 'running'
+            ? 'starting the run…'
+            : run.status === 'error'
+              ? 'the run failed before buying anything.'
+              : 'Nothing was bought.'}
         </p>
       )}
 
@@ -98,7 +102,7 @@ export function RunSteps({ run }: { run: Run | null }) {
                 <span className={`job__dot job__dot--${step.status}`} aria-hidden="true" />
                 <span className="job__id">{String(step.index + 1).padStart(2, '0')}</span>
                 <span className="job__name">{step.serviceName}</span>
-                <span className="job__price">{usd(step.status === 'denied' ? step.price : step.price)}</span>
+                <span className="job__price">{usd(step.price)}</span>
                 <span className={`stamp ${stamp.className}`}>
                   {stamp.label}
                   {step.settleMs !== undefined && step.status === 'settled' && (
@@ -157,6 +161,13 @@ export function RunSteps({ run }: { run: Run | null }) {
           );
         })}
       </ol>
+
+      {run.status === 'error' && (
+        <p className="runprogress__foot">
+          The run stopped before finishing
+          {run.error ? `: ${run.error}` : '.'} Any step already marked Paid still settled on chain.
+        </p>
+      )}
 
       {run.status === 'complete' && done.length > 0 && (
         <p className="runprogress__foot">

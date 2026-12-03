@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { usd } from '../types';
 
 const PRICES = [
@@ -44,14 +44,20 @@ export function HeroDial() {
     setOutcome(null);
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') step(1);
-      if (event.key === 'ArrowLeft') step(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [step]);
+  /**
+   * Arrow keys turn the dial, but only while it has focus. They used to be bound
+   * to the window, so pressing ← or → anywhere on the landing page silently
+   * changed the price in the hero. A slider owns its keys only while focused.
+   */
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      step(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      step(-1);
+    }
+  };
 
   const onPointerDown = (event: React.PointerEvent) => {
     // Without this the browser starts a text selection and the drag fights it.
@@ -117,6 +123,7 @@ export function HeroDial() {
           onPointerCancel={onPointerUp}
           role="slider"
           tabIndex={0}
+          onKeyDown={onKeyDown}
           aria-label="Pick a price by turning the dial"
           aria-valuemin={0}
           aria-valuemax={PRICES.length - 1}
@@ -139,7 +146,7 @@ export function HeroDial() {
         </span>
       </div>
 
-      <p className="dialcard__hint">Drag to turn · ← → keys work too</p>
+      <p className="dialcard__hint">Drag to turn · focus it and ← → work too</p>
 
       <button className="key key--go dialcard__pay" onClick={() => void pay()} disabled={busy}>
         {busy ? 'Asking the policy…' : `Check ${price.label}`}
