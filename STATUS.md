@@ -65,8 +65,10 @@ If a check times out locally, retry, or pin the working IP before suspecting the
 1. **Published and pushed.** All commits are on `origin/master`
    (https://github.com/TheNonFungibleHuman/stipend) and the docs site is live at
    https://stipend.docs7.io. Re-run `npx @upstash/docs7 deploy` from `docs7/` after any MDX edit.
-2. **Docs canonicality.** The landing nav still points at the in-app `/docs` mirror. Pointing it at
-   the published site is a product decision, and it decides whether `/docs` becomes a redirect.
+2. **Docs canonicality is settled.** The landing nav points at the published site
+   (https://stipend.docs7.io), opens in a new tab, and was verified against the deployed landing
+   HTML. The in-app `/docs` pages stay as an offline mirror, reachable directly but not linked from
+   the nav.
 3. If the retry window is wrong for the product, `STIPEND_REUSE_PURCHASE_SECONDS=0` turns reuse off.
 4. No known UI or MCP gaps: the house UI gate is zero on every route and the fault matrix is green.
 
