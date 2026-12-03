@@ -101,6 +101,17 @@ export function toPublic(record: AgentRecord, tokensRaw?: number): PublicAgent {
   };
 }
 
+/** An agent without its keys. The only shape a list endpoint may hand out. */
+export type RedactedAgent = Omit<PublicAgent, 'token' | 'viewToken'>;
+
+export function toPublicRedacted(record: AgentRecord, tokensRaw?: number): RedactedAgent {
+  // Derived from toPublic so the two shapes cannot drift.
+  const { token, viewToken, ...safe } = toPublic(record, tokensRaw);
+  void token;
+  void viewToken;
+  return safe;
+}
+
 /** Serialised so two tabs cannot create two demo agents at once. */
 async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   const previous = globalForAgents.__stipendAgentsLock ?? Promise.resolve();

@@ -9,6 +9,41 @@ import { wallets } from '@/lib/wallets';
 
 export const dynamic = 'force-dynamic';
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+function hostnameOf(value: string | null): string | null {
+  if (!value) return null;
+  // A forwarded host may be a list; the first entry is the client-facing one.
+  const first = value.split(',')[0]?.trim();
+  if (!first) return null;
+  try {
+    return new URL(first.includes('://') ? first : `http://${first}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The operator's own machine may see every agent and every key, because the
+ * local console is how a developer works. A deployment must never do that: the
+ * public demo agent is the only one a visitor may see without their own link.
+ * Listing everyone's agents is how owner keys used to leak off a hosted box.
+ *
+ * Every host signal has to agree that this is loopback. A single non-loopback
+ * signal means the request came from somewhere else, so a proxy or a spoofed
+ * header cannot talk this branch into handing out keys.
+ */
+function isLocalConsole(request: Request): boolean {
+  const signals = [
+    hostnameOf(new URL(request.url).host),
+    hostnameOf(request.headers.get('x-forwarded-host')),
+    hostnameOf(request.headers.get('host')),
+  ].filter((host): host is string => Boolean(host));
+
+  if (signals.length === 0) return false;
+  return signals.every((host) => LOOPBACK_HOSTS.has(host));
+}
+
 /** Everything the console needs for one agent, in one poll. */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -108,7 +143,7 @@ export async function GET(request: Request) {
         ? readOnly
           ? []
           : [toPublic((await allAgents()).find((agent) => agent.id === snapshot.agent.id)!, snapshot.agent.tokensRaw)]
-        : agents.map((agent) =>
+        : (isLocalConsole(request) ? agents : agents.filter((agent) => agent.demo)).map((agent) =>
             toPublic(agent, agent.id === snapshot.agent.id ? snapshot.agent.tokensRaw : undefined),
           ),
       activeAgentId: snapshot.agent.id,

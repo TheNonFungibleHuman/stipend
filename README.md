@@ -110,6 +110,7 @@ There are two kinds of agent, and the console behaves differently for each.
 | --- | --- |
 | `pnpm typecheck` | TypeScript, no emit |
 | `pnpm verify` | typecheck plus the MCP conformance sweep (no devnet, no spend) |
+| `pnpm verify:live` | the sweep plus the auth exposure check, with the app running |
 | `pnpm mcp:verify` | the MCP protocol and fault-injection matrix on its own |
 | `pnpm mcp:verify:live` | the same sweep plus the hosted route, with the app running |
 | `pnpm build` | production build |
@@ -162,6 +163,12 @@ Full guide: [docs/MCP.md](docs/MCP.md).
 | **View** `stp_view_…` | `/app?view=…` | no — read-only dashboard, safe to share |
 
 A keyed link sees only its own agent. Mutations require the owner key; a view key gets `403`.
+
+On a deployment, the unscoped console shows only the public demo agent. A personal agent is reachable
+through its own keyed link and nowhere else: no endpoint lists another agent's owner or view key, and
+the only way to read an agent's own record is to present that agent's key. On the operator's own
+machine, where the console is the development tool, every agent is still listed with its keys, and a
+request that arrives through a proxy never counts as local.
 
 A shared link opens a **Shared view**: what the agent bought, what it cost, how much is left today,
 and nothing else. No keys, no controls, no way to spend.

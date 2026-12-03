@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { canMutate, getAgent, setPolicy, toPublic } from '@/lib/agents';
+import { agentByToken, canMutate, getAgent, setPolicy, toPublicRedacted } from '@/lib/agents';
 import { invalidateSnapshot } from '@/lib/bootstrap';
 
 export const dynamic = 'force-dynamic';
@@ -11,11 +11,25 @@ const schema = z.object({
   allowlist: z.array(z.string()).max(10).optional(),
 });
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+/**
+ * An agent may read its own record with its own key. The demo agent is the
+ * public sandbox. Everyone else is somebody's private agent, and this endpoint
+ * never returns a key at all.
+ */
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const agent = await getAgent(id);
   if (!agent) return NextResponse.json({ error: 'no such agent' }, { status: 404 });
-  return NextResponse.json({ agent: toPublic(agent) });
+
+  if (!agent.demo) {
+    const token = request.headers.get('x-agent-token');
+    const owner = token ? await agentByToken(token) : undefined;
+    if (!owner || owner.id !== id) {
+      return NextResponse.json({ error: 'that key does not belong to this agent' }, { status: 403 });
+    }
+  }
+
+  return NextResponse.json({ agent: toPublicRedacted(agent) });
 }
 
 /** Policy edits apply to the next purchase, never to one already signed. */
