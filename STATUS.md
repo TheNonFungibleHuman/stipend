@@ -17,24 +17,30 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 ## State
 
 - **Deployed.** Production is `https://stipend-delta.vercel.app`, aliased from
-  `dpl_4zfedxQ2uMCCmUqkgWUk8buzi4pq` (retry reuse) on top of
+  `dpl_BATXAFk1VABmA2DsTY6qhsPADRL8` (serverless chain + docs gate) on top of
+  `dpl_4zfedxQ2uMCCmUqkgWUk8buzi4pq` (retry reuse),
   `dpl_AQ5oTZH2529TbhPxixdMLDp8Pyij` (accessibility pass),
   `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state),
   `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (metadata) and
   `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX` (the hardening batch).
+- **The buy chain survives instances.** `buy_notes` reuses the threads `buy_signals` bought even when
+  the calls land on different serverless instances: the last output per step is stored briefly, keyed
+  by agent, with the in-process cache answering first on a warm instance. Proven on production: after
+  buying AI-pricing signals, a notes call about intertidal anemone surveys reasoned from those
+  threads and said the question was unanswered by them.
 - **A retry cannot pay twice.** Verified on production, not just locally: one purchase charged $0.04,
   an identical repeat call returned the same data with "reused the purchase from 1s ago", and spend
   did not move. `STIPEND_REUSE_PURCHASE_SECONDS` sets the window; `0` disables reuse.
 - **The interface passes the house UI gate.** `impeccable detect` reports 0 anti-patterns and exits 0
-  on both the landing and the console, locally and against the deployed build. It started at 40 and
-  81 findings on those pages.
+  on every route: the landing, the console, the docs index and all ten docs pages, locally and on the
+  deployed build. The landing started at 40 findings and the console at 81.
 - **The key leak is closed in production.** Public `GET /api/state` used to return every agent with
   its owner key (13 agents, 12 personal). It now returns the public demo agent only, and
   `/api/agents` returns no key field at all.
-- **Verified against the public URL**, not just locally: 82 of 82 MCP conformance checks, the
-  reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and real devnet
-  purchases through the hosted MCP.
-- `pnpm verify` runs 13 + 73 checks offline; `pnpm verify:live` runs five suites against a running
+- **Verified against the public URL**, not just locally: the hosted MCP handshake, the 77-case fault
+  matrix, the reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and real
+  devnet purchases through the hosted MCP.
+- `pnpm verify` runs 13 + 77 checks offline; `pnpm verify:live` runs five suites against a running
   server. `auth-check.mjs` asserts loopback behaviour, so it is a local check and is expected to fail
   when pointed at the deployment.
 - MCP: one tool implementation in `lib/mcp.ts`; the hosted route is a thin adapter and the published
@@ -56,10 +62,10 @@ If a check times out locally, retry, or pin the working IP before suspecting the
 
 ## Next, and what it needs
 
-1. **Push to origin.** The 18 commits are local; `git push origin master` publishes them.
-2. Idempotency is in: an identical MCP purchase inside two minutes reuses the previous result, and
-   `STIPEND_REUSE_PURCHASE_SECONDS=0` switches it off. If that window is wrong for the product, it is
-   one env var.
-3. Small UI gaps from the review: none known; the house UI gate is at zero findings on both pages.
+1. **Push to origin.** The 23 commits are local; `git push origin master` publishes them.
+2. **Publish the docs7 site.** The MDX is corrected but `npx @upstash/docs7 deploy` needs a human
+   Context7 login.
+3. If the retry window is wrong for the product, `STIPEND_REUSE_PURCHASE_SECONDS=0` turns reuse off.
+4. No known UI or MCP gaps: the house UI gate is zero on every route and the fault matrix is green.
 
 `.audit/stipend.todo.md` holds the original build trail; `.audit/LESSONS.md` holds corrections.
