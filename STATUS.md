@@ -17,16 +17,22 @@ Money-spending proofs, run deliberately: `node tools/mcp-smoke.mjs`, `node tools
 ## State
 
 - **Deployed.** Production is `https://stipend-delta.vercel.app`, aliased from
-  `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state) on top of
-  `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (metadata) on top of `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX` (the
-  hardening batch). Verified against the public URL, not just locally: 82 of 82 MCP conformance
-  checks, the reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and a real
-  devnet purchase settled through the hosted MCP.
+  `dpl_AQ5oTZH2529TbhPxixdMLDp8Pyij` (the accessibility pass) on top of
+  `dpl_4g1pL9JjhnydpE3BjDUJaV5DJxiM` (dial keyboard, tab semantics, run error state),
+  `dpl_8Pkz754vfcTJ66QkGZSLyUjq5R8k` (metadata) and
+  `dpl_4CgPKfGPaDfTMgzTWfqchFazRARX` (the hardening batch).
+- **The interface passes the house UI gate.** `impeccable detect` reports 0 anti-patterns and exits 0
+  on both the landing and the console, locally and against the deployed build. It started at 40 and
+  81 findings on those pages.
 - **The key leak is closed in production.** Public `GET /api/state` used to return every agent with
   its owner key (13 agents, 12 personal). It now returns the public demo agent only, and
   `/api/agents` returns no key field at all.
-- 15 commits of hardening this session, latest after the UI pass. `pnpm verify` runs 13 + 68 checks
-  offline; `pnpm verify:live` runs five suites against a running server.
+- **Verified against the public URL**, not just locally: 82 of 82 MCP conformance checks, the
+  reference SDK client over HTTP and stdio, 10 landing checks, 7 replay checks, and a real devnet
+  purchase settled through the hosted MCP.
+- `pnpm verify` runs 13 + 68 checks offline; `pnpm verify:live` runs five suites against a running
+  server. `auth-check.mjs` asserts loopback behaviour, so it is a local check and is expected to fail
+  when pointed at the deployment.
 - MCP: one tool implementation in `lib/mcp.ts`; the hosted route is a thin adapter and the published
   stdio file is a bridge to it. Every failure path is classified and tested, including crashes that
   used to kill the server.
