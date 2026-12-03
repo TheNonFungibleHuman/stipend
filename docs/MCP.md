@@ -90,14 +90,16 @@ itself. That is the intended path for a non-technical operator.
 ```bash
 pnpm mcp:verify                  # protocol matrix and fault injection, no devnet, no spend
 pnpm mcp:verify:live             # same, plus the hosted route on 127.0.0.1:4310
+pnpm mcp:sdk-check               # both transports driven by @modelcontextprotocol/sdk
 node tools/mcp-smoke.mjs         # stdio transport, two real purchases
 node tools/mcp-http-check.mjs    # hosted transport, one real purchase
 ```
 
 The first is the one that must stay green. It drives the tool layer through every error the vendors,
 the wallet service and the network can produce, and asserts that a crash, a hang, a leaked internal
-error or a mislabelled refusal fails the run. The other two spend devnet `dUSD` and prove the whole
-chain still settles.
+error or a mislabelled refusal fails the run. `mcp:sdk-check` repeats the handshake with the reference
+client that Claude Code and most MCP clients are built on, so the proof is not just this repo's own
+framing. The last two spend devnet `dUSD` and prove the whole chain still settles.
 
 ## Does it work on devnet?
 

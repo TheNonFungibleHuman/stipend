@@ -110,9 +110,10 @@ There are two kinds of agent, and the console behaves differently for each.
 | --- | --- |
 | `pnpm typecheck` | TypeScript, no emit |
 | `pnpm verify` | typecheck plus the MCP conformance sweep (no devnet, no spend) |
-| `pnpm verify:live` | the sweep plus the auth exposure check, with the app running |
+| `pnpm verify:live` | the sweep plus the reference-client and auth checks, with the app running |
 | `pnpm mcp:verify` | the MCP protocol and fault-injection matrix on its own |
 | `pnpm mcp:verify:live` | the same sweep plus the hosted route, with the app running |
+| `pnpm mcp:sdk-check` | drives both transports with the official MCP client SDK |
 | `pnpm build` | production build |
 | `pnpm smoke` | one real transfer + memo on devnet, outside the UI |
 | `node tools/mcp-smoke.mjs` | stdio transport, two real purchases |

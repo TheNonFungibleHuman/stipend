@@ -33,6 +33,7 @@
     "**/*.ts",
     "**/*.tsx",
     "tools/mcp-verify.mts",
+    "tools/mcp-sdk-check.mts",
     "tools/verify-core.mts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
