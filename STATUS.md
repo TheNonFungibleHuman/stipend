@@ -52,9 +52,10 @@ the build.
 
 ## Next, and what it needs
 
-1. **Idempotency** for a purchase whose response is lost. Needs a product call: a dedupe window changes
-   what a repeat purchase means. Not implemented.
-2. **Push to origin.** The 13 commits are local; `git push origin master` publishes them.
-3. Small UI gaps from the review: run status `error` has no branch in `RunSteps`, a few a11y details.
+1. **Push to origin.** The 18 commits are local; `git push origin master` publishes them.
+2. Idempotency is in: an identical MCP purchase inside two minutes reuses the previous result, and
+   `STIPEND_REUSE_PURCHASE_SECONDS=0` switches it off. If that window is wrong for the product, it is
+   one env var.
+3. Small UI gaps from the review: none known; the house UI gate is at zero findings on both pages.
 
 `.audit/stipend.todo.md` holds the original build trail; `.audit/LESSONS.md` holds corrections.

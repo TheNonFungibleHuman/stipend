@@ -16,6 +16,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { dispatch, TOOLS, type ApiFn, type ApiResult } from '../lib/mcp';
+import type { PurchaseMemo } from '../lib/purchase-memo';
 
 const BASE = process.env.STIPEND_TEST_URL ?? 'http://127.0.0.1:4310';
 const wantHttp = process.argv.includes('--http');
@@ -72,12 +73,35 @@ const SIGNALS_OK = {
   engine: 'fetch',
 };
 
-const context = (api: ApiFn) => ({ agentId: 'agent1', token: 'stp_test', api });
+/** In-memory memo, so the harness never writes to the real store. */
+function memoryMemo(): PurchaseMemo {
+  const rows = new Map<string, any>();
+  return {
+    async find(key: string) {
+      return rows.get(key) ?? null;
+    },
+    async remember(entry: any) {
+      rows.set(entry.key, entry);
+    },
+  };
+}
 
-async function callToolA(name: string, args: Record<string, unknown>, api: ApiFn) {
+const context = (api: ApiFn, memo: PurchaseMemo = memoryMemo()) => ({
+  agentId: 'agent1',
+  token: 'stp_test',
+  api,
+  memo,
+});
+
+async function callToolA(
+  name: string,
+  args: Record<string, unknown>,
+  api: ApiFn,
+  memo: PurchaseMemo = memoryMemo(),
+) {
   const message = await dispatch(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    context(api),
+    context(api, memo),
   );
   return message as any;
 }
@@ -330,7 +354,42 @@ async function toolLayer() {
     ok('empty signals: did not throw', false, String(error));
   }
 
-  // A20 protocol methods
+  // A21 a retried call reuses the purchase instead of paying twice
+  try {
+    let authorizeCalls = 0;
+    let paidCalls = 0;
+    const memo = memoryMemo();
+    const api = stub((path, _body, extra) => {
+      if (path.endsWith('/authorize')) {
+        authorizeCalls += 1;
+        return { ok: true, status: 200, data: { header: 'PROOF', signature: `SIG_${authorizeCalls}`, settleMs: 90 } };
+      }
+      if (path.startsWith('/api/paid/')) {
+        if (extra?.['x-payment']) {
+          paidCalls += 1;
+          return { ok: true, status: 200, data: SIGNALS_OK };
+        }
+        return { ok: false, status: 402, data: { accepts: QUOTE } };
+      }
+      return { ok: false, status: 404, data: {} };
+    });
+
+    const first = (await callToolA('buy_signals', { query: 'pricing for ai tools' }, api, memo)).result;
+    const retry = (await callToolA('buy_signals', { query: 'pricing for ai tools' }, api, memo)).result;
+    const retryText = textOf(retry);
+
+    ok('a retried call still returns data', !isError(retry) && retryText.includes('Thread one'), retryText.slice(0, 120));
+    ok('a retry settles nothing further', authorizeCalls === 1 && paidCalls === 1, `authorize=${authorizeCalls} paid=${paidCalls}`);
+    ok('the retry says it was reused', retryText.includes('reused the purchase'), retryText.slice(-160));
+    ok('the retry keeps the first receipt', retryText.includes('SIG_1'), retryText.slice(-160));
+
+    await callToolA('buy_signals', { query: 'a different topic entirely' }, api, memo);
+    ok('a different query is a new purchase', authorizeCalls === 2, `authorize=${authorizeCalls}`);
+  } catch (error) {
+    ok('purchase memo: did not throw', false, String(error));
+  }
+
+  // A22 protocol methods
   try {
     const api = stub(() => ({ ok: false, status: 404, data: {} }));
     const init = (await dispatch({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } }, context(api))) as any;

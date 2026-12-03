@@ -17,6 +17,11 @@ Every paid call enforces the agent's policy first. If a purchase would break the
 daily budget or the allowlist, the tool returns `isError` with the reason and **no signature is
 produced** — the money genuinely does not move.
 
+A retry does not pay twice. If the same agent buys the same service with the same query again inside a
+short window (two minutes by default), the tool returns the previous result and says it was reused
+instead of settling a second payment. `STIPEND_REUSE_PURCHASE_SECONDS` changes the window, and `0`
+turns reuse off so every call is a new purchase.
+
 ## Install
 
 Nothing to download. The tools are a **remote MCP server** on the deployment itself, authenticated

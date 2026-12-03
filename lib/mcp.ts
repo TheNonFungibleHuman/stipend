@@ -1,4 +1,5 @@
 import { TOKEN_DECIMALS } from './config';
+import type { PurchaseMemo } from './purchase-memo';
 
 /**
  * The MCP tool layer, independent of transport.
@@ -35,7 +36,7 @@ export const TOOLS = [
   {
     name: 'buy_signals',
     description:
-      'Buy live public discussion (Hacker News) about a topic. Costs about $0.04 from the agent wallet. Returns real, current threads with points and dates.',
+      'Buy live public discussion (Hacker News) about a topic. Costs about $0.04 from the agent wallet. Returns real, current threads with points and dates. Repeating the same query within a short window (two minutes by default) reuses the previous purchase instead of buying again.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -51,7 +52,7 @@ export const TOOLS = [
   {
     name: 'buy_notes',
     description:
-      'Buy a short set of decision-grade notes distilled from live discussion. Costs about $0.06. Pass the same query you used for buy_signals to reuse what was already bought.',
+      'Buy a short set of decision-grade notes distilled from live discussion. Costs about $0.06. Pass the same query you used for buy_signals. A repeat within a short window (two minutes by default) reuses the previous purchase.',
     inputSchema: {
       type: 'object',
       properties: { query: { type: 'string', description: 'The topic to summarise.' } },
@@ -62,7 +63,7 @@ export const TOOLS = [
   {
     name: 'buy_brief',
     description:
-      'Buy a one-page memo: a recommendation, the reasoning, and the main risk. Costs about $0.08. Use buy_notes first so the memo builds on the notes.',
+      'Buy a one-page memo: a recommendation, the reasoning, and the main risk. Costs about $0.08. Use buy_notes first so the memo builds on the notes. A repeat within a short window (two minutes by default) reuses the previous purchase.',
     inputSchema: {
       type: 'object',
       properties: { query: { type: 'string', description: 'The decision to brief.' } },
@@ -90,6 +91,11 @@ export interface ToolContext {
   agentId?: string;
   token?: string;
   api: ApiFn;
+  /**
+   * Remembers recent purchases so a retried call cannot pay twice. The route
+   * supplies the store-backed one; tests supply an in-memory one.
+   */
+  memo?: PurchaseMemo;
 }
 
 export interface ToolResult {
@@ -167,12 +173,23 @@ async function buy(
   context: ToolContext,
   serviceId: string,
   body: Record<string, unknown>,
-): Promise<{ ok: true; data: any; price: number | null; receipt: any } | Failure> {
+): Promise<{ ok: true; data: any; price: number | null; receipt: any; reusedAt?: string } | Failure> {
   if (!context.agentId || !context.token) {
     return failure(
       'config',
       'this tool needs an agent token: send "Authorization: Bearer stp_..." (the console shows it) or ?token=stp_...',
     );
+  }
+
+  // A retry after a lost response is indistinguishable from a new purchase at the
+  // protocol level, so a recent identical purchase is reused rather than paid for
+  // again. Window and disable switch live in lib/purchase-memo.ts.
+  const memoKey = `${context.agentId}|${serviceId}|${String(body.query ?? '').trim().toLowerCase()}`;
+  if (context.memo) {
+    const recent = await context.memo.find(memoKey).catch(() => null);
+    if (recent) {
+      return { ok: true, data: recent.data, price: recent.price, receipt: recent.receipt, reusedAt: recent.at };
+    }
   }
 
   const ask = await apiWithRetry(context, `/api/paid/${serviceId}`, body);
@@ -256,7 +273,20 @@ async function buy(
     const paid = await context.api(`/api/paid/${serviceId}`, body, { 'x-payment': header });
 
     if (paid.ok) {
-      return { ok: true, data: paid.data, price: quote.price, receipt: { signature, settleMs: auth.data?.settleMs } };
+      const receipt = { signature, settleMs: auth.data?.settleMs };
+      if (context.memo) {
+        // A memo write must never fail a purchase that already settled.
+        await context.memo
+          .remember({
+            key: memoKey,
+            at: new Date().toISOString(),
+            price: quote.price,
+            receipt,
+            data: paid.data,
+          })
+          .catch(() => undefined);
+      }
+      return { ok: true, data: paid.data, price: quote.price, receipt };
     }
 
     if (paid.status === 0) {
@@ -311,6 +341,13 @@ function receiptLine(result: { receipt?: { signature?: string; settleMs?: number
   return `\n\n— paid ${usd(result.price ?? 0)}${settle}\n  ${explorer(result.receipt.signature)}`;
 }
 
+/** A reused purchase is never presented as a new charge. */
+function reuseLine(result: { reusedAt?: string }): string {
+  if (!result.reusedAt) return '';
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(result.reusedAt)) / 1000));
+  return `\n\n— reused the purchase from ${seconds}s ago; nothing further was charged`;
+}
+
 /** A failed purchase still carries its receipt when money moved. Never hide it. */
 const failureText = (result: Failure): string => `${result.detail}${receiptLine(result)}`;
 
@@ -319,7 +356,7 @@ async function purchase(
   context: ToolContext,
   serviceId: string,
   body: Record<string, unknown>,
-): Promise<{ ok: true; data: any; price: number | null; receipt: any } | Failure> {
+): Promise<{ ok: true; data: any; price: number | null; receipt: any; reusedAt?: string } | Failure> {
   try {
     return await buy(context, serviceId, body);
   } catch (error) {
@@ -384,7 +421,7 @@ export async function callTool(
       // build on no data, which is worse than saying both true things.
       const cost = result.price ? `the ${usd(result.price)} purchase settled` : 'nothing was charged';
       return text(
-        `the source found nothing for "${query}". ${cost}, and no signals were returned. Try a broader query.${receiptLine(result)}`,
+        `the source found nothing for "${query}". ${cost}, and no signals were returned. Try a broader query.${receiptLine(result)}${reuseLine(result)}`,
         true,
       );
     }
@@ -396,7 +433,7 @@ export async function callTool(
           `${index + 1}. ${signal.title} — ${signal.points} pts, ${signal.comments} comments (${signal.date})\n   ${signal.discussion}`,
       )
       .join('\n');
-    return text(`${header}\n\n${body}${receiptLine(result)}`);
+    return text(`${header}\n\n${body}${receiptLine(result)}${reuseLine(result)}`);
   }
 
   if (name === 'buy_notes') {
@@ -410,7 +447,7 @@ export async function callTool(
     const notes = Array.isArray(output?.notes) ? output.notes : [];
     const engine = result.data?.engine === 'model' ? `written by ${result.data.model}` : 'computed deterministically';
     return text(
-      `${notes.length} notes (${engine}):\n\n${notes.map((note: string, index: number) => `${index + 1}. ${note}`).join('\n')}${receiptLine(result)}`,
+      `${notes.length} notes (${engine}):\n\n${notes.map((note: string, index: number) => `${index + 1}. ${note}`).join('\n')}${receiptLine(result)}${reuseLine(result)}`,
     );
   }
 
@@ -425,7 +462,7 @@ export async function callTool(
     if (!result.ok) return text(failureText(result), true);
     const output = result.data?.output;
     const engine = result.data?.engine === 'model' ? `written by ${result.data.model}` : 'computed deterministically';
-    return text(`memo (${engine}):\n\n${output?.memo ?? ''}${receiptLine(result)}`);
+    return text(`memo (${engine}):\n\n${output?.memo ?? ''}${receiptLine(result)}${reuseLine(result)}`);
   }
 
   return text(`unknown tool: ${name}`, true);
