@@ -25,7 +25,7 @@ export function HowItWorks() {
         <span className="howto__n">Step 03</span>
         <h2 className="howto__t">Money moves, then the seller checks</h2>
         <p className="howto__d">
-          One Solana transfer settles in about half a second. The seller re-reads the chain before
+          One Solana transfer settles in about a tenth of a second. The seller re-reads the chain before
           it hands over the data — the receipt is the payment.
         </p>
       </div>

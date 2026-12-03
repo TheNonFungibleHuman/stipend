@@ -60,7 +60,7 @@ export function MeterHead({
           <span className="machine__label">
             {agentName ? `${agentName} · budget remaining` : 'Budget remaining'}
           </span>
-          <span className="machine__reset">resets every 24h</span>
+          <span className="machine__reset">rolling 24h window</span>
         </div>
 
         <div

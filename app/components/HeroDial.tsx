@@ -1,27 +1,33 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usd } from '../types';
 
-const CAP = 1_000_000; // $1.00 per call, the default policy
 const PRICES = [
   { cents: 40_000, label: '$0.04', name: 'one search' },
   { cents: 600_000, label: '$0.60', name: 'a report' },
   { cents: 5_000_000, label: '$5.00', name: 'a plan' },
 ];
 
-type Outcome = null | { ok: boolean; ms: number; reason?: string };
+interface Outcome {
+  ok: boolean;
+  reason?: string;
+  spentAfter?: number;
+  dailyCap?: number;
+}
 
 /**
  * The hero is the product, not a picture of it.
  *
- * Turn the dial to pick a price, press pay, and the policy runs where it really
- * runs: before anything is signed. Under the cap you get a receipt; over the cap
- * you get a refusal and nothing moves. It is a real decision function, driven by
- * the same limit the console uses.
+ * Turn the dial to pick a price, press pay, and the wallet service's own policy
+ * function answers: it reads the demo agent's real per-call cap, real rolling
+ * spend and real balance and returns the same decision it would return for a real
+ * purchase. Nothing is signed on this page and no money moves, so the panel says
+ * that instead of faking a settlement receipt.
  */
 export function HeroDial() {
   const [index, setIndex] = useState(0);
-  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ x: number } | null>(null);
   const dialRef = useRef<HTMLDivElement | null>(null);
@@ -70,18 +76,28 @@ export function HeroDial() {
     drag.current = null;
   };
 
-  const pay = () => {
+  const pay = async () => {
     setBusy(true);
     setOutcome(null);
-    // The same rule the wallet service applies, in the same order.
-    window.setTimeout(() => {
-      if (price.cents > CAP) {
-        setOutcome({ ok: false, ms: 0, reason: `${price.label} is over the ${'$1.00'} cap you set` });
+    try {
+      const response = await fetch(`/api/policy/check?price=${price.cents}`, { cache: 'no-store' });
+      const body = await response.json();
+      if (!response.ok) {
+        setOutcome({ ok: false, reason: body.error ?? 'the policy check failed' });
+      } else if (body.allowed) {
+        setOutcome({
+          ok: true,
+          spentAfter: body.spentToday + price.cents,
+          dailyCap: body.policy.dailyCap,
+        });
       } else {
-        setOutcome({ ok: true, ms: 100 + Math.floor(Math.random() * 40) });
+        setOutcome({ ok: false, reason: body.reason });
       }
+    } catch {
+      setOutcome({ ok: false, reason: 'could not reach the policy service' });
+    } finally {
       setBusy(false);
-    }, 620);
+    }
   };
 
   return (
@@ -125,19 +141,19 @@ export function HeroDial() {
 
       <p className="dialcard__hint">Drag to turn · ← → keys work too</p>
 
-      <button className="key key--go dialcard__pay" onClick={pay} disabled={busy}>
-        {busy ? 'Checking the policy…' : `Pay ${price.label}`}
+      <button className="key key--go dialcard__pay" onClick={() => void pay()} disabled={busy}>
+        {busy ? 'Asking the policy…' : `Check ${price.label}`}
       </button>
 
       <div className="dialcard__slot" aria-live="polite">
         {busy && <span className="slot__coin" aria-hidden="true" />}
         {!busy && outcome?.ok && (
           <div className="receipt">
-            <span className="receipt__stamp">Paid</span>
+            <span className="receipt__stamp">Allowed</span>
             <span className="receipt__line">
-              {price.label} · settled in {outcome.ms}ms
+              {price.label} fits · {usd(outcome.spentAfter ?? 0)} of {usd(outcome.dailyCap ?? 0)} today
             </span>
-            <span className="receipt__line receipt__line--mono">memo stipend:v1:svc=market-intel</span>
+            <span className="receipt__line receipt__line--mono">policy checked · nothing signed</span>
           </div>
         )}
         {!busy && outcome && !outcome.ok && (
@@ -147,7 +163,9 @@ export function HeroDial() {
             <span className="receipt__line receipt__line--mono">no signature produced</span>
           </div>
         )}
-        {!busy && !outcome && <span className="slot__idle">Nothing is charged until you press pay.</span>}
+        {!busy && !outcome && (
+          <span className="slot__idle">Nothing is signed here. Press to run the policy.</span>
+        )}
       </div>
     </aside>
   );

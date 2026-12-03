@@ -69,7 +69,7 @@ export default function Landing() {
           <p className="gloss">
             An agent that buys data with your card is an agent you cannot audit. Stipend gives it its
             own wallet, a spending policy checked <strong>before every signature</strong>, and a
-            receipt for each purchase that settles on Solana in about half a second.
+            receipt for each purchase that settles on Solana in about a tenth of a second.
           </p>
 
           <div className="controls">
@@ -85,7 +85,7 @@ export default function Landing() {
 
           <ul className="legend">
             <li className="legend__item">
-              Real devnet settlement<span className="legend__price">0.4s</span>
+              Real devnet settlement<span className="legend__price">0.1s</span>
             </li>
             <li className="legend__item">
               Policy before signature<span className="legend__price">enforced</span>
@@ -111,7 +111,7 @@ export default function Landing() {
           <span className="problem__k">Solana</span>
           <span className="problem__v problem__v--ok">5,000 lamports</span>
           <span className="problem__note">
-            about a hundred-thousandth of a cent, which is the only reason per-call pricing exists
+            about a tenth of a cent at $190 a SOL, which is the only reason per-call pricing exists
           </span>
         </div>
         <div className="problem__cell">

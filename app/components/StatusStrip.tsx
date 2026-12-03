@@ -25,7 +25,10 @@ export function StatusStrip({ spentToday, policy, agentTokens, ledger }: Props) 
   const remaining = Math.max(0, (policy?.dailyCap ?? 0) - spentToday);
   const callsLeft = policy?.perCallCap ? Math.floor(remaining / policy.perCallCap) : 0;
   const medianSettle = median(
-    settled.map((entry) => entry.settleMs).filter((value): value is number => typeof value === 'number'),
+    settled
+      .slice(0, 60)
+      .map((entry) => entry.settleMs)
+      .filter((value): value is number => typeof value === 'number'),
   );
 
   const metrics: Array<{ k: string; v: string; tone?: 'ok' | 'warn' | 'stop'; sub?: string }> = [

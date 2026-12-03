@@ -31,7 +31,7 @@ export function Proof() {
         <div className="proof__cell">
           <span className="proof__k">Collected</span>
           <span className="proof__v">${collected.toFixed(2)}</span>
-          <span className="proof__note">{BASKET.length} paid calls, one cent each way</span>
+          <span className="proof__note">{BASKET.length} paid calls, $0.04 to $0.08 each</span>
         </div>
         <div className="proof__cell">
           <span className="proof__k">Solana fees</span>
@@ -46,11 +46,11 @@ export function Proof() {
           <span className="proof__note">2.9% + $0.30 on every single charge</span>
         </div>
         <div className="proof__cell">
-          <span className="proof__k">Difference</span>
+          <span className="proof__k">Fee difference</span>
           <span className="proof__v proof__v--ok">
             <CountUp to={ratio} suffix="×" />
           </span>
-          <span className="proof__note">what the seller keeps by not using cards</span>
+          <span className="proof__note">card fees ÷ Solana fees for the same basket</span>
         </div>
       </div>
 
