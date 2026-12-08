@@ -20,9 +20,27 @@ budget**. Defaults are `$1.00` per call and `$5.00` per day — you can set any 
 
 ## 3 · Connect via MCP
 
-Open the **Connect** view in `/app` and copy the generated `mcpServers.stipend` config into any
-MCP-ready AI agent harness — **Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness**, or
-your own agent:
+You can connect any MCP-ready AI agent harness (**Claude Code, Cursor, Antigravity, OpenCode,
+DeepSeek Harness**, or a custom agent) in two ways:
+
+**Option A — First-time PIN pairing (zero config):** Add the MCP URL with no header yet:
+
+```json
+{
+  "mcpServers": {
+    "stipend": {
+      "url": "https://stipend-delta.vercel.app/api/mcp"
+    }
+  }
+}
+```
+
+On the first call (or via `stipend_auth`), Stipend gives your agent a one-time confirmation PIN
+(e.g. `STP-4829`) and a link to `/app/authorize?code=STP-4829`. Open the link, sign in with Privy,
+verify the PIN, and approve an agent allowance — your harness receives its scoped `stp_…` token
+immediately.
+
+**Option B — Direct Bearer token:** Open **Connect** in `/app` and paste the ready-made config:
 
 ```json
 {

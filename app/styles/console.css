@@ -3061,3 +3061,111 @@
 .cx-sidebar-signout:hover:not(:disabled) {
   color: var(--accent);
 }
+
+/* MCP PIN-pairing authorization page (/app/authorize) */
+.cx-pair-card {
+  max-width: 480px;
+}
+
+.cx-pair-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cx-ink-muted);
+}
+
+.cx-pair-pin-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 16px;
+  border-radius: 10px;
+  background: var(--cx-surface-raised);
+  text-align: center;
+}
+
+.cx-pair-pin-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cx-ink-muted);
+}
+
+.cx-pair-pin-code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--cx-ink);
+}
+
+.cx-pair-pin-account {
+  font-size: 12px;
+  color: var(--cx-ink-muted);
+}
+
+.cx-pair-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cx-pair-agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--cx-surface-raised);
+  color: var(--cx-ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cx-pair-agent:hover {
+  background: var(--cx-btn-tonal-hover);
+}
+
+.cx-pair-agent.is-selected {
+  border-color: var(--accent);
+  background: rgba(255, 79, 43, 0.08);
+}
+
+.cx-pair-agent-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.cx-pair-agent-meta {
+  font-size: 12px;
+  color: var(--cx-ink-muted);
+  white-space: nowrap;
+}
+
+.cx-pair-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cx-pair-status--ok {
+  color: #16a34a;
+}
+
+.cx-pair-pin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

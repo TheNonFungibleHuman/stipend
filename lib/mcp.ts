@@ -72,6 +72,21 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'stipend_auth',
+    description:
+      'Authenticate and pair this MCP client with a Stipend account for the first time. Call with no arguments to generate a confirmation PIN and sign-in approval link for the user. Once the user signs in and approves, call again with { code } to receive your scoped agent token.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        code: {
+          type: 'string',
+          description: 'Optional confirmation PIN (e.g. "STP-4829") to claim after the user approves it.',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 /** The result of one call to this app's own HTTP API. */
@@ -91,6 +106,7 @@ export type ApiFn = (path: string, body?: unknown, extra?: Record<string, string
 export interface ToolContext {
   agentId?: string;
   token?: string;
+  origin?: string;
   api: ApiFn;
   /**
    * Remembers recent purchases so a retried call cannot pay twice. The route
@@ -182,16 +198,29 @@ function reasonOf(data: any, fallback: string): string {
  * retry with proof. The caller never sees the handshake, but it does see an
  * honest account of where the chain stopped.
  */
+async function missingTokenGuide(context: ToolContext): Promise<string> {
+  if (context.origin) {
+    const pair = await context.api('/api/mcp/pair', {});
+    if (pair.ok && pair.data?.code && pair.data?.authorizeUrl) {
+      return [
+        `this tool needs an agent token. Pair this MCP client first:`,
+        `Confirmation PIN: ${pair.data.code}`,
+        `Sign in & approve link: ${pair.data.authorizeUrl}`,
+        `Ask the user to open the link, sign in to Stipend, confirm PIN ${pair.data.code}, and approve an agent. Then call stipend_auth with {"code": "${pair.data.code}"} to receive your Authorization: Bearer stp_... token.`,
+      ].join('\n');
+    }
+  }
+  return 'this tool needs an agent token: send "Authorization: Bearer stp_..." (or call stipend_auth to pair via browser PIN)';
+}
+
 async function buy(
   context: ToolContext,
   serviceId: string,
   body: Record<string, unknown>,
 ): Promise<{ ok: true; data: any; price: number | null; receipt: any; reusedAt?: string } | Failure> {
   if (!context.agentId || !context.token) {
-    return failure(
-      'config',
-      'this tool needs an agent token: send "Authorization: Bearer stp_..." (the console shows it) or ?token=stp_...',
-    );
+    const prompt = await missingTokenGuide(context);
+    return failure('config', prompt);
   }
 
   // A retry after a lost response is indistinguishable from a new purchase at the
@@ -386,9 +415,66 @@ export async function callTool(
   args: Record<string, unknown>,
   context: ToolContext,
 ): Promise<ToolResult> {
+  if (name === 'stipend_auth') {
+    const rawCode = typeof args?.code === 'string' ? args.code.trim() : '';
+    if (!rawCode) {
+      const pair = await context.api('/api/mcp/pair', {});
+      if (!pair.ok || !pair.data?.code || !pair.data?.authorizeUrl) {
+        return text(
+          `could not start pairing (${pair.status}): ${reasonOf(pair.data, 'pairing service unavailable')}`,
+          true,
+        );
+      }
+      return text(
+        [
+          `Confirmation PIN: ${pair.data.code}`,
+          `Approval link: ${pair.data.authorizeUrl}`,
+          '',
+          `1. Ask the user to open the link above and sign in / sign up with Stipend.`,
+          `2. Have them verify the PIN (${pair.data.code}) and approve an agent allowance.`,
+          `3. Once they confirm, call stipend_auth with {"code": "${pair.data.code}"} to claim your agent token.`,
+        ].join('\n'),
+      );
+    }
+
+    const res = await context.api(`/api/mcp/pair/${encodeURIComponent(rawCode)}?consume=1`);
+    if (res.status === 404 || res.data?.status === 'not_found') {
+      return text(`Pairing PIN "${rawCode}" was not found. Call stipend_auth with no arguments for a fresh PIN.`, true);
+    }
+    if (!res.ok) {
+      return text(`could not check pairing (${res.status}): ${reasonOf(res.data, 'pairing check failed')}`, true);
+    }
+    const status = res.data?.status;
+    if (status === 'pending') {
+      const link = context.origin ? `${context.origin}/app/authorize?code=${encodeURIComponent(res.data.code ?? rawCode)}` : '/app/authorize';
+      return text(
+        `Still waiting for the user to approve PIN ${res.data.code ?? rawCode}. Ask them to open ${link}, sign in, and click Approve, then call stipend_auth again.`,
+        true,
+      );
+    }
+    if (status === 'expired' || status === 'consumed') {
+      return text(
+        `Pairing PIN ${res.data.code ?? rawCode} is ${status}. Call stipend_auth with no arguments to generate a new PIN.`,
+        true,
+      );
+    }
+    if (status === 'approved' && res.data?.agentToken) {
+      return text(
+        [
+          `Authorized for agent "${res.data.agentName ?? res.data.agentId}"!`,
+          `Agent token: ${res.data.agentToken}`,
+          '',
+          `Save this header in your MCP server config for future calls:`,
+          `Authorization: Bearer ${res.data.agentToken}`,
+        ].join('\n'),
+      );
+    }
+    return text('Pairing did not return a token. Call stipend_auth with no arguments to try again.', true);
+  }
+
   if (name === 'agent_status') {
     if (!context.agentId || !context.token) {
-      return text('add your agent token: Authorization: Bearer stp_... (the console shows it)', true);
+      return text(await missingTokenGuide(context), true);
     }
     const status = await apiWithRetry(context, `/api/agents/${context.agentId}/status`);
     if (!status.ok) {

@@ -481,7 +481,7 @@ async function toolLayer() {
     ok('initialize: echoes the client version', init?.result?.protocolVersion === '2024-11-05', JSON.stringify(init?.result?.protocolVersion));
     const list = (await dispatch({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, context(api))) as any;
     const names = (list?.result?.tools ?? []).map((tool: any) => tool.name);
-    ok('tools/list: four tools', names.length === 4, names.join(','));
+    ok('tools/list: five tools (including stipend_auth)', names.length === 5 && names.includes('stipend_auth'), names.join(','));
     ok(
       'tools/list: the expected names',
       ['agent_status', 'buy_signals', 'buy_notes', 'buy_brief'].every((name) => names.includes(name)),
@@ -493,7 +493,7 @@ async function toolLayer() {
     ok('notification: no reply', note === null);
     const unknown = (await dispatch({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, context(api))) as any;
     ok('unknown method: method-not-found error', unknown?.error?.code === -32601, JSON.stringify(unknown?.error));
-    ok('tool catalogue matches the exported constant', TOOLS.length === 4);
+    ok('tool catalogue matches the exported constant', TOOLS.length === 5);
   } catch (error) {
     ok('protocol methods: did not throw', false, String(error));
   }
