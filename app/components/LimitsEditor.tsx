@@ -9,7 +9,7 @@ interface Props {
   policy?: Policy;
   agentId?: string;
   onApply: (patch: { perCallCap?: number; dailyCap?: number }) => Promise<boolean>;
-  readOnly: boolean;
+  readOnly?: boolean;
   /** A run is moving money: only the numeric editor waits, never the kill switch. */
   busy?: boolean;
   /** Lets the console lock its run triggers the moment spending is paused. */

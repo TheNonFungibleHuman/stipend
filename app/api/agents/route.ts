@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { allAgents, createAgent, toPublic, toPublicRedacted } from '@/lib/agents';
+import { agentsForUser, allAgents, createAgent, toPublic, toPublicRedacted } from '@/lib/agents';
 import { bootstrap, invalidateSnapshot, provisionAgent } from '@/lib/bootstrap';
+import { privyConfigured, verifyPrivyRequest } from '@/lib/privy';
 import { getState } from '@/lib/store';
 import { PublicKey } from '@solana/web3.js';
 
@@ -14,25 +15,29 @@ const schema = z.object({
   allowlist: z.array(z.string()).max(10).optional(),
 });
 
-/**
- * Only the public demo agent, and never a key. This used to return every agent
- * with its owner and view token, so one anonymous call handed out the ability to
- * spend from every wallet. A personal agent is reachable through its own keyed
- * link and nowhere else.
- */
-export async function GET() {
-  const agents = await allAgents();
+/** Lists the signed-in user's agents (plus the demo sandbox), without exposing MCP keys. */
+export async function GET(request: Request) {
+  const auth = await verifyPrivyRequest(request);
+  if (privyConfigured() && !auth) {
+    return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+  }
+
+  const agents = auth ? await agentsForUser(auth.userId) : (await allAgents()).filter((a) => a.demo);
   return NextResponse.json({
-    agents: agents.filter((agent) => agent.demo).map((agent) => toPublicRedacted(agent)),
+    agents: agents.map((agent) => toPublicRedacted(agent)),
   });
 }
 
 /**
- * Creating an agent is the first thing a user does: a keypair, a policy and an
- * API token. On devnet it also gets a funded token account, so it can work
- * immediately instead of after a second setup step.
+ * Creating an agent ties a fresh Solana keypair, spending policy, and MCP Bearer
+ * token to the authenticated user's Privy identity.
  */
 export async function POST(request: Request) {
+  const auth = await verifyPrivyRequest(request);
+  if (privyConfigured() && !auth) {
+    return NextResponse.json({ error: 'Sign in required to create an agent' }, { status: 401 });
+  }
+
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return NextResponse.json({ error: 'a name between 1 and 40 characters is required' }, { status: 400 });
@@ -40,6 +45,7 @@ export async function POST(request: Request) {
 
   const record = await createAgent({
     name: parsed.data.name,
+    ownerUserId: auth?.userId,
     policy: {
       perCallCap: parsed.data.perCallCap,
       dailyCap: parsed.data.dailyCap,

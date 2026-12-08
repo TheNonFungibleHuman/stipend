@@ -58,15 +58,15 @@ Built as a calm, 5-view operator workspace with a built-in guided tour (`Take a 
 - **Overview:** Daily spend bar, remaining budget, wallet balance, one-click **Pause spending** kill switch, and latest receipts.
 - **Playground:** Safely run a multi-step demo task, trigger a blocked `$5.00` refusal, or send a test HTTP `402` check without risking real funds.
 - **Limits:** Adjust per-call cap, rolling 24-hour daily budget, and instant pause (`$0.001` freeze).
-- **Connect:** Manage your agent's wallet, API token, payee allowlist, shareable read-only link, and copy-ready MCP/HTTP snippets.
+- **Connect:** Manage your agent's wallet, API token, payee allowlist, and copy-ready MCP/HTTP snippets.
 - **Ledger:** Full receipt history with exact amounts, settlement latency, refusal reasons, and Solana explorer links.
 
 ### Two keys per agent
 
 | Key | Access | Can it spend? |
 | --- | --- | --- |
-| **Owner** `stp_…` | `/app?token=…` & MCP `Authorization` | Yes — full console control and spending within caps |
-| **View** `stp_view_…` | `/app?view=…` | No — read-only audit dashboard safe to share (`403` on mutations) |
+| **User session** (Privy) | `/app` & `/start` | Yes — manage your agents, caps, allowlists, and funding |
+| **Agent token** `stp_…` | MCP `Authorization` & `x-agent-token` | Scoped — spends only from that agent's wallet within its caps |
 
 ---
 

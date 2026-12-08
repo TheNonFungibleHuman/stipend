@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Compass, House, Play, PlugsConnected, Plus, Receipt, SlidersHorizontal } from '@phosphor-icons/react';
+import { Compass, House, Play, PlugsConnected, Plus, Receipt, SignOut, SlidersHorizontal } from '@phosphor-icons/react';
 import { ConsoleTour, type TourStep } from './ConsoleTour';
 import { AgentPanel } from './AgentPanel';
 import { BrandMark } from './BrandMark';
@@ -10,6 +10,7 @@ import { StartPanel } from './StartPanel';
 import { FundingGate } from './FundingGate';
 import { LedgerTable } from './LedgerTable';
 import { LimitsEditor } from './LimitsEditor';
+import { useAuth, userDisplayLabel } from './Providers';
 import { RunsTable } from './RunsTable';
 import { RunSteps } from './RunSteps';
 import { StatusStrip } from './StatusStrip';
@@ -68,14 +69,10 @@ function checkRef(price: number, at: string): string {
 
 export default function Console({
   initialAgentId,
-  initialToken,
-  initialView,
 }: {
   initialAgentId?: string;
-  initialToken?: string;
-  initialView?: string;
 }) {
-  const [readOnly, setReadOnly] = useState(Boolean(initialView));
+  const auth = useAuth();
   const [data, setData] = useState<StateResponse | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [goal, setGoal] = useState(DEFAULT_GOAL);
@@ -86,103 +83,118 @@ export default function Console({
   const [bootStage, setBootStage] = useState<'connecting' | 'slow' | 'failed'>('connecting');
   const [section, setSection] = useState<SectionId>('overview');
   const [tourOpen, setTourOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [check, setCheck] = useState<TestCheck | null>(null);
+
+  const failures = useRef(0);
+  const inFlight = useRef(false);
+  const pendingRefresh = useRef(false);
+  const activeId = useRef<string | undefined>(initialAgentId);
+  const lastCheck = useRef<{ price: number; ref: string; at: string } | null>(null);
+  const promptedLogin = useRef(false);
+  activeId.current = agentId;
+
+  // Automatically pop the Privy sign-in/sign-up modal when an unauthenticated visitor lands on /app.
+  useEffect(() => {
+    if (!auth.enabled || !auth.ready) return;
+    if (!auth.authenticated && !promptedLogin.current) {
+      promptedLogin.current = true;
+      auth.login();
+    }
+    if (auth.authenticated) {
+      promptedLogin.current = false;
+    }
+  }, [auth]);
 
   useEffect(() => {
+    if (!data) return;
     try {
       if (!localStorage.getItem(TOUR_STORAGE_KEY)) {
         const timer = window.setTimeout(() => setTourOpen(true), 600);
         return () => window.clearTimeout(timer);
       }
     } catch {}
-  }, []);
+  }, [data]);
 
   const closeTour = useCallback(() => {
     setTourOpen(false);
     try { localStorage.setItem(TOUR_STORAGE_KEY, 'done'); } catch {}
   }, []);
-  const [paused, setPaused] = useState(false);
-  const [check, setCheck] = useState<TestCheck | null>(null);
-  const failures = useRef(0);
-  const inFlight = useRef(false);
-  const pendingRefresh = useRef(false);
-  const activeId = useRef<string | undefined>(initialAgentId);
-  const lastCheck = useRef<{ price: number; ref: string; at: string } | null>(null);
-  activeId.current = agentId;
 
-  /**
-   * A keyed console link proves ownership on every mutation. A local console
-   * has no token in the URL, so it uses the token of the agent currently shown;
-   * without it a PATCH to a personal agent is a 403 that looks like success.
-   */
-  const authHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
-    const roster = data?.agents ?? [];
-    const selected =
-      roster.find((agent) => agent.id === (agentId ?? data?.activeAgentId)) ??
-      roster.find((agent) => agent.id === data?.snapshot?.agent.id);
-    const token = initialToken ?? selected?.token;
-    return token ? { ...extra, 'x-agent-token': token } : extra;
-  };
+  const authHeaders = useCallback(
+    async (extra: Record<string, string> = {}): Promise<Record<string, string>> => {
+      const headers: Record<string, string> = { ...extra };
+      if (auth.enabled && auth.authenticated) {
+        const accessToken = await auth.getAccessToken();
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        }
+      }
+      return headers;
+    },
+    [auth],
+  );
 
-  /**
-   * A request that never answers used to leave the console on "Connecting to
-   * devnet" forever, because only a rejection counted as a failure. The timeout
-   * turns a hang into an error, the in-flight guard stops the 6s poll from
-   * stacking requests on a cold serverless function, and the boot screen below
-   * now says what happened instead of spinning.
-   */
-  const loadState = useCallback(async (refresh = false) => {
-    if (inFlight.current) {
-      // An explicit refresh (agent switch, save, run completion) must not be
-      // dropped just because the 6s poll happened to be open.
-      if (refresh) pendingRefresh.current = true;
-      return;
-    }
-    inFlight.current = true;
-    try {
-      const query = new URLSearchParams();
-      if (refresh) query.set('refresh', '1');
-      if (initialView) query.set('view', initialView);
-      else if (initialToken) query.set('token', initialToken);
-      else if (activeId.current) query.set('agent', activeId.current);
-      const response = await fetch(`/api/state?${query.toString()}`, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(12_000),
-      });
-      if (!response.ok) throw new Error(`the server answered ${response.status}`);
-      const json = (await response.json()) as StateResponse;
-      failures.current = 0;
-      setConnError(null);
-      setBootStage('connecting');
-      setData(json);
-      if (typeof json.readOnly === 'boolean') setReadOnly(json.readOnly);
-      if (json.activeAgentId && json.activeAgentId !== activeId.current) {
-        activeId.current = json.activeAgentId;
-        setAgentId(json.activeAgentId);
+  const loadState = useCallback(
+    async (refresh = false) => {
+      if (auth.enabled && (!auth.ready || !auth.authenticated)) return;
+      if (inFlight.current) {
+        if (refresh) pendingRefresh.current = true;
+        return;
       }
-      if (json.error) setActionError(json.error);
-    } catch (error) {
-      failures.current += 1;
-      const reason = error instanceof Error ? error.message : 'unknown error';
-      if (failures.current >= 2) {
-        setBootStage('failed');
-        setConnError(reason);
-      } else {
-        setBootStage('slow');
+      inFlight.current = true;
+      try {
+        const query = new URLSearchParams();
+        if (refresh) query.set('refresh', '1');
+        if (activeId.current) query.set('agent', activeId.current);
+        const headers = await authHeaders();
+        const response = await fetch(`/api/state?${query.toString()}`, {
+          cache: 'no-store',
+          headers,
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (response.status === 401) {
+          setData(null);
+          return;
+        }
+        if (!response.ok) throw new Error(`the server answered ${response.status}`);
+        const json = (await response.json()) as StateResponse;
+        failures.current = 0;
+        setConnError(null);
+        setBootStage('connecting');
+        setData(json);
+        if (json.activeAgentId && json.activeAgentId !== activeId.current) {
+          activeId.current = json.activeAgentId;
+          setAgentId(json.activeAgentId);
+        }
+        if (json.error) setActionError(json.error);
+      } catch (error) {
+        failures.current += 1;
+        const reason = error instanceof Error ? error.message : 'unknown error';
+        if (failures.current >= 2) {
+          setBootStage('failed');
+          setConnError(reason);
+        } else {
+          setBootStage('slow');
+        }
+      } finally {
+        inFlight.current = false;
+        if (pendingRefresh.current) {
+          pendingRefresh.current = false;
+          void loadState(true);
+        }
       }
-    } finally {
-      inFlight.current = false;
-      if (pendingRefresh.current) {
-        pendingRefresh.current = false;
-        void loadState(true);
-      }
-    }
-  }, [initialToken, initialView]);
+    },
+    [auth.enabled, auth.ready, auth.authenticated, authHeaders],
+  );
 
   useEffect(() => {
+    if (auth.enabled && (!auth.ready || !auth.authenticated)) return;
     void loadState();
     const timer = setInterval(() => void loadState(), 6000);
     return () => clearInterval(timer);
-  }, [loadState]);
+  }, [auth.enabled, auth.ready, auth.authenticated, loadState]);
 
   useEffect(() => {
     if (!run || run.status !== 'running') return;
@@ -201,17 +213,23 @@ export default function Console({
     return () => clearInterval(timer);
   }, [run?.id, run?.status, loadState]);
 
-  /**
-   * Progress comes from polling a persisted run, not from reading the response.
-   *
-   * A serverless platform buffers the response body until the function returns,
-   * so every streamed event used to arrive at the end: the panel sat on "no run
-   * yet" and then every step appeared at once. The server writes the run to the
-   * store after each step, so the client can ask for it while the request is
-   * still open and watch it move.
-   */
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await auth.logout();
+      setData(null);
+      setRun(null);
+      setAgentId(undefined);
+      activeId.current = undefined;
+      promptedLogin.current = true;
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const startRun = async (mode: 'normal' | 'rogue') => {
-    if (paused || readOnly) return;
+    if (paused) return;
     lastCheck.current = null;
     setCheck(null);
     setBusy(mode);
@@ -223,7 +241,6 @@ export default function Console({
         : String(Date.now())
     ).slice(0, 8);
 
-    // Show the run immediately, before the first poll comes back.
     setRun({
       id: runId,
       agentId: agentId ?? '',
@@ -264,9 +281,10 @@ export default function Console({
     })();
 
     try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
       const response = await fetch('/api/run', {
         method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        headers,
         body: JSON.stringify({ goal, mode, agentId, runId }),
       });
 
@@ -275,9 +293,6 @@ export default function Console({
         throw new Error(json.error ?? `run rejected (${response.status})`);
       }
       const body = await response.text();
-      // A buffered serverless response still carries every NDJSON event at the
-      // end. Read the last run from it so the pipeline settles even when the
-      // per-step polls miss the window (or the host has no persisted run).
       let streamed: Run | null = null;
       for (const line of body.split('\n')) {
         if (!line.trim()) continue;
@@ -292,8 +307,6 @@ export default function Console({
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'run did not start';
       setActionError(message);
-      // Do not leave the optimistic run polling forever when the server never
-      // accepted it: an error run is a finished run.
       setRun((current) =>
         current && current.status === 'running'
           ? { ...current, status: 'error', error: message, endedAt: new Date().toISOString() }
@@ -309,7 +322,7 @@ export default function Console({
     }
   };
 
-  /** A real policy check, executed against the demo agent's current caps. */
+  /** A real policy check, executed against the agent's current caps. */
   const sendTest402 = async () => {
     if (check?.kind === 'checking') return;
     const at = new Date().toISOString();
@@ -361,9 +374,10 @@ export default function Console({
   const applyAllowlist = async (allowlist: string[]): Promise<boolean> => {
     if (!agentId) return false;
     try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
       const response = await fetch(`/api/agents/${agentId}`, {
         method: 'PATCH',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        headers,
         body: JSON.stringify({ allowlist }),
       });
       if (!response.ok) {
@@ -383,9 +397,10 @@ export default function Console({
   const applyPolicy = async (patch: { perCallCap?: number; dailyCap?: number }): Promise<boolean> => {
     if (!agentId) return false;
     try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
       const response = await fetch(`/api/agents/${agentId}`, {
         method: 'PATCH',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        headers,
         body: JSON.stringify(patch),
       });
       if (!response.ok) {
@@ -406,9 +421,10 @@ export default function Console({
     if (!agentId) return;
     setActionError(null);
     try {
+      const headers = await authHeaders();
       const response = await fetch(`/api/agents/${agentId}/fund`, {
         method: 'POST',
-        headers: authHeaders(),
+        headers,
       });
       const json = (await response.json()) as { error?: string };
       if (json.error) throw new Error(json.error);
@@ -427,21 +443,8 @@ export default function Console({
     void loadState(true);
   };
 
-  const goLimits = () => {
-    // The Limits panel lives in the Console workspace on desktop, and behind its
-    // own tab at 390px. Switch both, so the scroll below lands on a visible panel.
-    setSection('limits');
-    window.setTimeout(() => {
-      const panel = document.getElementById('cx-panel-limits');
-      const reduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      panel?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-      panel?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
-    }, 60);
-  };
-
-  if (!data) {
+  // Sign-in gate when Privy is active and user is not yet signed in.
+  if (auth.enabled && (!auth.ready || !auth.authenticated)) {
     return (
       <div className="cx-shell">
         <header className="cx-topbar">
@@ -459,6 +462,66 @@ export default function Console({
               <Link className="cx-top-link" href="/">
                 Back to home
               </Link>
+            </div>
+          </div>
+        </header>
+        <main className="cx-boot cx-auth-gate">
+          {!auth.ready ? (
+            <span className="cx-boot-status">
+              <span className="cx-boot-pulse" aria-hidden="true" />
+              Checking your session
+            </span>
+          ) : (
+            <div className="cx-auth-card">
+              <h1 className="cx-auth-title">Sign in to your console</h1>
+              <p className="cx-auth-sub">
+                Every agent allowance, spending cap, and receipt is tied to your account. Sign in or
+                create an account to view your existing agents or add a new one.
+              </p>
+              <div className="cx-actions">
+                <button
+                  type="button"
+                  className="cx-btn cx-btn--primary"
+                  onClick={() => auth.login()}
+                >
+                  Sign in / Sign up
+                </button>
+                <Link className="cx-btn cx-btn--ghost" href="/">
+                  Back to home
+                </Link>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="cx-shell">
+        <header className="cx-topbar">
+          <div className="cx-topbar-inner">
+            <Link className="cx-brand" href="/" aria-label="Stipend home">
+              <BrandMark size={22} />
+              <span className="cx-brand-name">Stipend</span>
+            </Link>
+            <div className="cx-topbar-right">
+              <span className="cx-network">
+                <span className="cx-network-dot" aria-hidden="true" />
+                devnet
+              </span>
+              <ThemeToggle className="theme-toggle--surface" />
+              {auth.enabled && auth.authenticated && (
+                <button
+                  type="button"
+                  className="cx-top-link"
+                  onClick={() => void handleSignOut()}
+                  disabled={signingOut}
+                >
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              )}
             </div>
           </div>
         </header>
@@ -518,13 +581,11 @@ export default function Console({
     agents.find((agent) => agent.id === (agentId ?? data.activeAgentId)) ??
     agents.find((agent) => agent.id === snapshot?.agent.id);
   const running = run?.status === 'running';
-  // The pipeline belongs to the demo agent. A personal agent is driven from its
-  // owner's own agent, so this page shows setup instead of a run button.
   const isDemo = active?.demo === true;
-  const refusedCount = ledger.filter((entry) => entry.decision === 'refused').length;
   const dailyCap = policy?.dailyCap ?? 0;
   const atLimit = dailyCap > 0 && (data.spentToday ?? 0) >= dailyCap;
   const walletBalance = snapshot?.agent.tokensRaw ?? active?.tokensRaw ?? 0;
+  const accountLabel = userDisplayLabel(auth.user);
   const baseUrl =
     typeof window === 'undefined'
       ? process.env.NEXT_PUBLIC_APP_URL ?? 'https://stipend-delta.vercel.app'
@@ -602,7 +663,7 @@ export default function Console({
 
   const recentLedger = ledger.slice(0, 5);
   const toggleQuickPause = async () => {
-    if (!policy || readOnly) return;
+    if (!policy) return;
     if (paused) {
       await applyPolicy({ perCallCap: 1_000_000, dailyCap: policy.dailyCap });
       setPaused(false);
@@ -622,7 +683,7 @@ export default function Console({
             <span className="cx-brand-name">Stipend</span>
           </Link>
 
-          {!readOnly && agents.length > 0 && (
+          {agents.length > 0 && (
             <label className="cx-sidebar-agent">
               <span className="cx-sr-only">Active agent</span>
               <select
@@ -670,12 +731,10 @@ export default function Console({
         </div>
 
         <div className="cx-sidebar-foot">
-          {!readOnly && (
-            <Link className="cx-sidebar-action" href="/start">
-              <Plus size={14} weight="regular" aria-hidden="true" />
-              <span>New agent</span>
-            </Link>
-          )}
+          <Link className="cx-sidebar-action" href="/start">
+            <Plus size={14} weight="regular" aria-hidden="true" />
+            <span>New agent</span>
+          </Link>
           <button
             type="button"
             className="cx-sidebar-action"
@@ -684,6 +743,26 @@ export default function Console({
             <Compass size={15} weight="regular" aria-hidden="true" />
             <span>Take a tour</span>
           </button>
+
+          {auth.enabled && auth.authenticated && (
+            <div className="cx-sidebar-account">
+              {accountLabel && (
+                <span className="cx-sidebar-user" title={accountLabel}>
+                  {accountLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                className="cx-sidebar-action cx-sidebar-signout"
+                onClick={() => void handleSignOut()}
+                disabled={signingOut}
+              >
+                <SignOut size={15} weight="regular" aria-hidden="true" />
+                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+              </button>
+            </div>
+          )}
+
           <div className="cx-sidebar-meta">
             <span className="cx-network" title="Solana mainnet coming soon">
               <span className="cx-network-dot" aria-hidden="true" />
@@ -703,7 +782,7 @@ export default function Console({
             <span className="cx-brand-name">Stipend</span>
           </Link>
           <div className="cx-mobile-bar__right">
-            {!readOnly && agents.length > 0 && (
+            {agents.length > 0 && (
               <select
                 className="cx-select"
                 aria-label="Active agent"
@@ -718,9 +797,21 @@ export default function Console({
               </select>
             )}
             <ThemeToggle className="theme-toggle--surface" />
-            <Link className="cx-top-link cx-top-link--icon" href={readOnly ? '/' : '/start'} aria-label={readOnly ? 'Back to home' : 'New agent'}>
-              {readOnly ? <ArrowLeft size={16} weight="regular" /> : <Plus size={15} weight="regular" />}
+            <Link className="cx-top-link cx-top-link--icon" href="/start" aria-label="New agent">
+              <Plus size={15} weight="regular" />
             </Link>
+            {auth.enabled && auth.authenticated && (
+              <button
+                type="button"
+                className="cx-top-link cx-top-link--icon"
+                onClick={() => void handleSignOut()}
+                disabled={signingOut}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <SignOut size={15} weight="regular" />
+              </button>
+            )}
           </div>
         </div>
         <div className="cx-mobile-tabs" role="tablist" aria-label="Console sections">
@@ -755,7 +846,6 @@ export default function Console({
                 {section === 'ledger' && 'Every settled purchase and blocked call for this agent.'}
               </p>
             </div>
-            {readOnly && <span className="cx-badge cx-badge--muted">Shared · Read only</span>}
           </div>
 
           {(actionError || connError) && (
@@ -798,46 +888,44 @@ export default function Console({
                 />
               </div>
 
-              {!readOnly && (
-                <div className="cx-quick-bar" data-tour="pause-control">
-                  <div className="cx-quick-bar__left">
+              <div className="cx-quick-bar" data-tour="pause-control">
+                <div className="cx-quick-bar__left">
+                  <button
+                    type="button"
+                    className={`cx-btn ${paused ? 'cx-btn--primary' : 'cx-btn--ghost'}`}
+                    onClick={() => void toggleQuickPause()}
+                    disabled={running || busy !== null}
+                  >
+                    {paused ? 'Resume spending' : 'Pause spending'}
+                  </button>
+                  {isDemo && (
                     <button
                       type="button"
-                      className={`cx-btn ${paused ? 'cx-btn--primary' : 'cx-btn--ghost'}`}
-                      onClick={() => void toggleQuickPause()}
-                      disabled={running || busy !== null}
+                      className="cx-btn cx-btn--ghost"
+                      onClick={() => void fundAgent()}
+                      disabled={busy !== null}
                     >
-                      {paused ? 'Resume spending' : 'Pause spending'}
+                      Fund 25 dUSD
                     </button>
-                    {isDemo && (
-                      <button
-                        type="button"
-                        className="cx-btn cx-btn--ghost"
-                        onClick={() => void fundAgent()}
-                        disabled={busy !== null}
-                      >
-                        Fund 25 dUSD
-                      </button>
-                    )}
-                  </div>
-                  <div className="cx-quick-bar__right">
-                    <button
-                      type="button"
-                      className="cx-link-btn"
-                      onClick={() => setSection('playground')}
-                    >
-                      Test a call →
-                    </button>
-                    <button
-                      type="button"
-                      className="cx-link-btn"
-                      onClick={() => setSection('connect')}
-                    >
-                      Connect MCP →
-                    </button>
-                  </div>
+                  )}
                 </div>
-              )}
+                <div className="cx-quick-bar__right">
+                  <button
+                    type="button"
+                    className="cx-link-btn"
+                    onClick={() => setSection('playground')}
+                  >
+                    Test a call →
+                  </button>
+                  <button
+                    type="button"
+                    className="cx-link-btn"
+                    onClick={() => setSection('connect')}
+                  >
+                    Connect MCP →
+                  </button>
+                </div>
+              </div>
 
               <section className="cx-panel" aria-label="Recent activity">
                 <div className="cx-panel-head">
@@ -883,7 +971,7 @@ export default function Console({
           {/* 2. PLAYGROUND */}
           {section === 'playground' && (
             <div className="cx-view-stack">
-              {!isDemo && active && !readOnly && (
+              {!isDemo && active && (
                 <StartPanel
                   agent={active}
                   baseUrl={baseUrl}
@@ -893,7 +981,7 @@ export default function Console({
                 />
               )}
 
-              {isDemo && !readOnly && (
+              {isDemo && (
                 <section className="cx-panel" aria-labelledby="cx-job-title">
                   <div className="cx-panel-head">
                     <h2 className="cx-panel-title" id="cx-job-title">
@@ -1020,7 +1108,6 @@ export default function Console({
                   policy={policy}
                   agentId={agentId ?? active?.id}
                   onApply={applyPolicy}
-                  readOnly={readOnly}
                   busy={running}
                   onPauseChange={setPaused}
                 />
@@ -1035,8 +1122,7 @@ export default function Console({
                 agent={active}
                 snapshot={snapshot}
                 baseUrl={baseUrl}
-                readOnly={readOnly}
-                onFund={isDemo ? () => void fundAgent() : undefined}
+                onFund={() => void fundAgent()}
                 onAllowlist={(list) => void applyAllowlist(list)}
                 funding={busy !== null}
               />
@@ -1048,7 +1134,7 @@ export default function Console({
             <div className="cx-view-stack">
               <LedgerTable
                 ledger={ledger}
-                onSendTest402={isDemo && !readOnly ? () => void sendTest402() : undefined}
+                onSendTest402={isDemo ? () => void sendTest402() : undefined}
                 onAdjustLimits={() => setSection('limits')}
                 mobileActive
               />

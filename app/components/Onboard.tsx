@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Plus, X } from '@phosphor-icons/react';
 import { AmountInput } from './AmountInput';
+import { useAuth } from './Providers';
 import type { PublicAgent } from '../types';
 import { shortAddress, usd } from '../types';
 
@@ -45,6 +46,8 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 export function Onboard() {
   const router = useRouter();
+  const auth = useAuth();
+  const promptedLogin = useRef(false);
   const [step, setStep] = useState(1);
   const [name, setName] = useState('Atlas');
   const [perCall, setPerCall] = useState(1_000_000);
@@ -60,14 +63,60 @@ export function Onboard() {
   const [funded, setFunded] = useState<number | null>(null);
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
+  useEffect(() => {
+    if (!auth.enabled || !auth.ready) return;
+    if (!auth.authenticated && !promptedLogin.current) {
+      promptedLogin.current = true;
+      auth.login();
+    }
+    if (auth.authenticated) {
+      promptedLogin.current = false;
+    }
+  }, [auth]);
+
+  if (auth.enabled && (!auth.ready || !auth.authenticated)) {
+    return (
+      <div className="cx-onboard">
+        <section className="cx-onboard-card">
+          <div className="cx-panel-head">
+            <h1 className="cx-panel-title">Sign in to create an agent</h1>
+            <span className="cx-panel-note">Account</span>
+          </div>
+          <p className="cx-onboard-lede">
+            Sign in or create an account so your new agent allowance and spending caps stay tied to
+            your workspace.
+          </p>
+          <div className="cx-actions">
+            <button
+              type="button"
+              className="cx-btn cx-btn--primary"
+              onClick={() => auth.login()}
+              disabled={!auth.ready}
+            >
+              {auth.ready ? 'Sign in / Sign up' : 'Checking session…'}
+            </button>
+            <Link className="cx-btn cx-btn--ghost" href="/">
+              Back to home
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   const create = async () => {
     if (!capsValid) return;
     setBusy(true);
     setError(null);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (auth.enabled && auth.authenticated) {
+        const accessToken = await auth.getAccessToken();
+        if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      }
       const response = await fetch('/api/agents', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name,
           perCallCap: perCall,
@@ -91,9 +140,14 @@ export function Onboard() {
     setBusy(true);
     setError(null);
     try {
+      const headers: Record<string, string> = {};
+      if (auth.enabled && auth.authenticated) {
+        const accessToken = await auth.getAccessToken();
+        if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      }
       const response = await fetch(`/api/agents/${agent.id}/fund`, {
         method: 'POST',
-        headers: { 'x-agent-token': agent.token },
+        headers,
       });
       const json = (await response.json()) as { tokensRaw?: number; error?: string };
       if (json.error || json.tokensRaw === undefined) {
@@ -102,7 +156,6 @@ export function Onboard() {
       setFunded(json.tokensRaw);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'devnet rejected the top-up';
-      // Only blame the treasury when the treasury is actually the problem.
       const treasuryProblem = /sol|lamport|balance|fund|insufficient|airdrop/i.test(message);
       setError(
         treasuryProblem
@@ -334,7 +387,7 @@ export function Onboard() {
             <button
               type="button"
               className="cx-btn cx-btn--primary"
-              onClick={() => router.push(`/app?token=${agent.token}`)}
+              onClick={() => router.push(`/app?agent=${agent.id}`)}
             >
               Open Console →
             </button>
@@ -352,8 +405,7 @@ curl -X POST ${origin}/api/paid/market-intel \\
             </p>
           )}
           <p className="cx-note">
-            Wallet {shortAddress(agent.address, 6)} is a devnet keypair held by this server for the
-            demo. In production the agent would hold its own key and present only the token.
+            Wallet {shortAddress(agent.address, 6)} is a devnet keypair tied to your account.
           </p>
         </section>
       )}

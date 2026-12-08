@@ -99,8 +99,8 @@ curl -X POST https://stipend-delta.vercel.app/api/paid/market-intel \
   -d '{"query":"what are people saying about usage-based pricing"}'
 ```
 
-## Sharing a dashboard
+## Account access vs. agent tokens
 
-Copy the **read-only link** from the Agent panel (`/app?view=…`). It opens one agent's dashboard and
-nothing else: no spending, no limit edits, no owner key, no other agents. The owner link
-(`/app?token=…`) keeps full control — treat it like the money it can move.
+Sign in to `/app` with your Stipend account (powered by Privy) to manage your agents, adjust caps,
+and review receipts. Each agent's `stp_…` token is strictly for machine-to-machine MCP and HTTP
+tool calls — treat it like the allowance it can spend.

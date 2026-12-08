@@ -1,56 +1,71 @@
 ---
 title: Best practices
-description: How to set limits, read refusals, and keep a demo — or a fleet — from going wrong.
+description: How to scope agent allowances, handle refusals, and run autonomous tool spending safely.
 ---
+
+## One allowance per harness or workflow
+
+Do not paste the same `stp_` token into Claude Code, Cursor, and an overnight cron job. Create a
+separate agent record for each workflow so each one has its own cap, allowlist, and ledger. If a
+background loop goes sideways, it stops at its own ceiling without touching the budget for your
+other harnesses.
 
 ## Set limits you would be comfortable losing
 
 The right daily budget is the amount you would not mind losing to a bug. The right per-call cap is
-the most you would pay for a single answer without checking.
+the most you would pay for a single tool call without checking.
 
 | Situation | Per-call | Daily |
 | --- | --- | --- |
-| Trying the product | $0.10 | $1.00 |
-| A working agent | $0.25 | $10.00 |
-| Budgeted monitoring | $0.50 | $50.00 |
+| Trying Stipend | $0.10 | $1.00 |
+| Daily coding or research harness | $0.25 | $10.00 |
+| Budgeted autonomous monitoring | $0.50 | $50.00 |
 
-There is no ceiling imposed by Stipend. There is also no safety net beyond the caps you set: an
-agent with a $500 daily budget and a broken loop will spend $500.
+Stipend enforces the exact caps you set — nothing more, nothing less. An agent with a $500 daily
+cap and a broken loop will spend $500.
 
 ## Treat a refusal as data, not an error
 
-A refused call means the policy did its job. The reason names the exact limit. Two rules:
+A refused call means the policy did its job. The response names the exact rule that tripped.
 
-1. **Never retry a refusal.** It will be refused again; a retry loop is how you turn one bug into
-   hundreds of ledger rows.
-2. **Report it to whoever set the limit.** The refusal reason is written for a human.
+1. **Never retry a policy refusal.** It will be refused again; retrying a `403` turns one budget
+   boundary into hundreds of ledger rows.
+2. **Retry transient network timeouts safely.** Stipend keeps a 120-second duplicate-purchase guard
+   (`STIPEND_REUSE_PURCHASE_SECONDS`) per agent, tool, and query, so re-sending after a dropped
+   connection reuses the settled receipt instead of charging twice.
+3. **Surface the refusal reason to the human.** The message is written so the operator can decide
+   whether to raise the cap or stop the task.
 
-## Use the allowlist when the vendor list is known
+## Test your cap before turning an agent loose
 
-An allowlist turns "any vendor" into "these three vendors, forever". It is the cheapest protection
-against a prompt-injected agent deciding to buy from somewhere new.
+Before connecting a new prompt or autonomous loop, run one intentional over-cap call in the
+**Playground** (or lower the per-call cap temporarily) to confirm your agent reads the refusal and
+stops cleanly instead of looping.
+
+## Lock the allowlist once a workflow stabilizes
+
+Start open while exploring tools, then narrow the payee allowlist to only the specific tools or
+vendor addresses that workflow needs. An allowlist is the cheapest protection against a
+prompt-injected agent trying to pay an unknown endpoint.
 
 ## Ask for status before spending
 
-`agent_status` is free. An agent that checks its budget before buying avoids two failure modes:
-surprise refusals and a half-finished task it cannot pay to complete.
+`agent_status` is free. An agent that checks its remaining daily allowance before starting a
+multi-step job avoids half-finished runs and surprise refusals.
+
+## Use Pause as a kill switch
+
+If an agent behaves unexpectedly or a log accidentally exposes an `stp_` token, hit **Pause
+spending** in `/app` immediately. Every new payment stops before signing while your ledger stays
+intact.
 
 ## Do not top up reflexively
 
-If an agent keeps running out, the fix is usually a smaller task or a higher cap — not a bigger
-wallet. A wallet that refills itself hides the signal you need.
-
-## Keep the view key for sharing
-
-The owner key can move money. Put it in the agent's environment and nowhere else. Use the view key
-for dashboards, screenshots, and teammates.
+If an agent keeps hitting its daily cap, the fix is usually a tighter prompt or an intentional cap
+increase — not auto-refilling the wallet. A wallet that refills itself hides runaway loops.
 
 ## Watch settle time as a health signal
 
-Median settle time of 100–300ms is normal on devnet. A run of multi-second confirms usually means
-the public RPC is throttling; a dedicated RPC endpoint fixes it.
-
-## Prove the refusal in a demo
-
-Nothing communicates the product faster than lowering the cap mid-demo and showing a purchase
-refused with a reason and no signature. Do it in every demo — it is the whole thesis in one click.
+Median settlement of 100–300ms is normal on devnet. Sustained multi-second confirmations usually
+mean the public RPC is throttling; pointing `HELIUS_RPC_URL` at a dedicated RPC removes the
+ceiling.
