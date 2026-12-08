@@ -7,31 +7,32 @@ import { LandingShell } from './components/LandingShell';
 import { Proof } from './components/Proof';
 import { Scenario } from './components/Scenario';
 import { SiteNav } from './components/SiteNav';
+import { SolanaMark3D } from './components/SolanaMark3D';
 import { TaglineReveal } from './components/TaglineReveal';
 
 export const metadata = {
-  title: 'Stipend — One prepaid key for every paid agent tool.',
+  title: 'Stipend — One prepaid key for every agent tool.',
   description:
-    'Skip juggling separate accounts, API keys, and expiring credits for search, scraping, and PDF tools. Fund one balance, set per-call and daily caps, and connect Stipend over MCP.',
+    'Stop juggling five API keys and expiring credits. Put $5 in one balance, set a spending limit, and connect via MCP. Built on Solana.',
 };
 
 const RAILS = [
   {
-    k: 'Separate tool accounts',
-    v: '5 keys, 5 bills',
-    note: 'Chaining search, scraping, and extraction means separate API keys, separate dashboards, and unused monthly credits expiring.',
+    k: 'Without Stipend',
+    v: '5 accounts',
+    note: 'Every time your agent needs a new tool, you sign up again, paste another key, and leave unused credits behind.',
     tone: 'refused' as const,
   },
   {
-    k: 'One Stipend allowance',
-    v: '1 MCP server',
-    note: 'Add Stipend once to your agent config. Pay per call from one shared balance across every tool — nothing expires, nothing auto-renews.',
+    k: 'With Stipend',
+    v: '1 balance',
+    note: 'Connect once over MCP. Your agent pays a few cents per call from one shared balance — nothing expires.',
     tone: 'settled' as const,
   },
   {
-    k: 'Hard spending caps',
-    v: 'Blocked at $0',
-    note: 'Set a per-call cap and a daily limit once. If an agent loops overnight or hits an expensive endpoint, it stops cold.',
+    k: 'Hard limits',
+    v: 'Stops at $0',
+    note: 'Set a max per call and a daily cap. If your agent gets stuck in a loop, Stipend blocks it before it spends.',
     tone: 'neutral' as const,
   },
 ];
@@ -76,9 +77,8 @@ export default function Landing() {
                 for every agent tool.
               </h1>
               <p className="hero-sub">
-                Skip juggling separate accounts, API keys, and expiring credits for search,
-                scraping, and PDF tools. Fund one balance, set per-call and daily caps, and connect
-                Stipend over MCP.
+                Stop juggling five API keys and expiring credits. Put $5 in one balance, set a
+                spending limit, and connect via MCP.
               </p>
               <div className="hero-actions">
                 <Link className="btn-pill" href="/start">
@@ -89,13 +89,13 @@ export default function Landing() {
                 </Link>
               </div>
               <p className="hero-micro">
-                Works with Claude Code, Cursor &amp; OpenCode · 2 min setup · free sandbox
+                Works with Claude Code, Cursor &amp; OpenCode · Built on Solana <SolanaMark3D /> · Free sandbox
               </p>
             </div>
           </div>
         </section>
 
-        <section className="rails-strip" aria-label="Separate tool accounts compared with Stipend">
+        <section className="rails-strip" aria-label="Without Stipend compared with Stipend">
           <div className="container rails-strip__grid">
             {RAILS.map((rail) => (
               <div className="rails-cell" key={rail.k}>
@@ -113,7 +113,7 @@ export default function Landing() {
 
         <HowItWorks />
 
-        <section className="proof-band" aria-label="Why pay-per-call works down to a penny">
+        <section className="proof-band" aria-label="Why a 2-cent tool call actually works">
           <div className="container">
             <Proof />
           </div>
@@ -149,8 +149,7 @@ export default function Landing() {
               <span>Stipend</span>
             </Link>
             <p className="colophon__descriptor">
-              Stipend — One prepaid allowance for paid AI agent tools. Hard caps, live receipts,
-              zero API key sprawl.
+              Stipend — One prepaid allowance for AI agent tools. Built on Solana <SolanaMark3D />.
             </p>
           </div>
 

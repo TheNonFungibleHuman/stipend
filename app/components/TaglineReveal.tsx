@@ -1,7 +1,7 @@
 import { ManifoldFigure } from './ManifoldFigure';
 
 const SENTENCE =
-  'Your coding agent shouldn’t need five API keys and five billing dashboards just to research a page and read a PDF.';
+  'Your agent shouldn’t need five accounts just to search the web, read a page, and scan a PDF.';
 
 const WORDS = SENTENCE.split(' ');
 
@@ -11,7 +11,7 @@ const WORDS = SENTENCE.split(' ');
  */
 export function TaglineReveal() {
   return (
-    <section className="tagline-section" aria-label="One allowance instead of five API keys">
+    <section className="tagline-section" aria-label="One allowance instead of five accounts">
       <div className="container">
         <p className="tagline-text">
           <span className="sr-only">{SENTENCE}</span>

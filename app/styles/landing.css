@@ -2828,3 +2828,108 @@
   --page-status-settled: var(--status-settled-dark);
   --page-status-refused: var(--status-refused-dark);
 }
+
+
+
+/* ---- Flattened Architectural Receipt Ledger (Section 4) ---------------- */
+
+.receipt-ledger {
+  background: transparent;
+  border: 0;
+  border-top: 2px solid var(--accent);
+  border-bottom: 1px solid var(--page-hairline);
+  border-radius: 0;
+  padding: 20px 0 0;
+}
+
+.receipt-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--page-hairline);
+}
+
+.receipt-foot__label {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--page-ink-muted);
+}
+
+.receipt-foot__right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.receipt-foot__total {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--page-ink);
+}
+
+.receipt-foot__meta {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  color: var(--page-status-settled);
+}
+
+
+/* ---- Sleek 3D Animated Solana Mark ------------------------------------- */
+
+.sol-3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  perspective: 140px;
+}
+
+.sol-3d__spinner {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  transform-style: preserve-3d;
+  animation: sol-3d-turn 6.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.sol-3d__face {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.sol-3d__face--front {
+  transform: translateZ(1.4px);
+}
+
+.sol-3d__face--back {
+  transform: translateZ(-1.4px);
+}
+
+@keyframes sol-3d-turn {
+  0% {
+    transform: rotateX(12deg) rotateY(0deg);
+  }
+  50% {
+    transform: rotateX(-8deg) rotateY(180deg);
+  }
+  100% {
+    transform: rotateX(12deg) rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sol-3d__spinner {
+    animation: none;
+    transform: rotateX(12deg) rotateY(-18deg);
+  }
+}
