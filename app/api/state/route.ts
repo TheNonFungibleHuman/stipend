@@ -48,7 +48,6 @@ function isLocalConsole(request: Request): boolean {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const refresh = url.searchParams.get('refresh') === '1';
-  const { treasury } = await wallets();
 
   // Recorded session, for building and reviewing the interface without devnet.
   if (process.env.STIPEND_FIXTURE === '1') {
@@ -87,6 +86,10 @@ export async function GET(request: Request) {
       activeAgentId: snapshot.agent.id,
     });
   }
+
+  // Opened only after the fixture return above, so a recorded session never
+  // needs `.devnet/` on disk. Still in scope for the error response below.
+  const { treasury } = await wallets();
 
   try {
     await bootstrap();
