@@ -74,9 +74,7 @@ export function LedgerTable({
           Ledger
         </h2>
         <div className="cx-actions">
-          <span className="cx-panel-note">
-            {ledger.length} records · {onChain} on chain
-          </span>
+          
           <button
             type="button"
             className="cx-sort"
