@@ -17,7 +17,7 @@ export function HowItWorks() {
             <h3 className="how-step__title">Connect via MCP</h3>
             <p className="how-step__body">
               Create an allowance, set your per-call and daily caps, and drop the generated MCP
-              config into Claude Code, Cursor, or OpenCode. Nothing to install.
+              config into any MCP-ready harness — Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness, or your own agent. Nothing to install.
             </p>
           </div>
           <div className="how-step">

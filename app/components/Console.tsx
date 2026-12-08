@@ -571,7 +571,7 @@ export default function Console({
       id: 'connect',
       target: '[data-tour="nav-connect"]',
       title: 'Connect via MCP',
-      body: 'Grab your MCP server config (URL + Bearer token) for Claude Code, Cursor, or OpenCode.',
+      body: 'Grab your MCP server config (URL + Bearer token) for any AI agent harness — Claude Code, Cursor, Antigravity, OpenCode, or DeepSeek Harness.',
       onEnter: () => setSection('connect'),
     },
     {
@@ -685,12 +685,13 @@ export default function Console({
             <span>Take a tour</span>
           </button>
           <div className="cx-sidebar-meta">
-            <span className="cx-network">
+            <span className="cx-network" title="Solana mainnet coming soon">
               <span className="cx-network-dot" aria-hidden="true" />
               {data.fixture ? 'sandbox' : 'devnet'}
             </span>
             <ThemeToggle className="theme-toggle--surface" />
           </div>
+          <span className="cx-sidebar-roadmap">Mainnet coming soon</span>
         </div>
       </aside>
 

@@ -2992,3 +2992,10 @@
   border-bottom: 1px solid var(--cx-hairline) !important;
   padding: 4px 0 18px !important;
 }
+
+.cx-sidebar-roadmap {
+  padding: 2px 6px 0;
+  font-size: 11px;
+  color: var(--cx-ink-muted);
+  letter-spacing: 0.02em;
+}

@@ -364,7 +364,7 @@ const { output, receipt } = await paid.json();`;
 
                 {tab === 'prompt' && (
                   <p className="cx-note">
-                    Give this to Claude Code, Cursor, opencode or any tool-capable agent. There is
+                    Give this to Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness, or any tool-capable agent. There is
                     nothing to install: the tools are served over HTTP from this deployment, and
                     your agent token is the only credential. It exposes{' '}
                     <span className="cx-mono">buy_signals</span>,{' '}
