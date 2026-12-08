@@ -8,26 +8,26 @@ type Line = {
 
 const LINES: Line[] = [
   {
-    title: 'Semantic web search',
-    normally: 'Normally: separate API key + billing dashboard',
+    title: 'Search the web',
+    normally: 'Normally: separate account + API key',
     price: '$0.02',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'Rendered JS pricing page',
-    normally: 'Normally: separate scraper account + expiring credits',
+    title: 'Read a live pricing page',
+    normally: 'Normally: separate scraper + expiring credits',
     price: '$0.03',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'Vision pass over a competitor’s PDF',
+    title: 'Pull numbers from a PDF',
     normally: 'Normally: separate document API + monthly tier',
     price: '$0.05',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'The brief written by your own model',
-    normally: 'Billed by Claude / OpenAI / DeepSeek as usual',
+    title: 'Write the brief (your own AI)',
+    normally: 'Claude / OpenAI / DeepSeek as usual',
     price: 'Untouched',
     status: 'BYPASS',
     bypass: true,
@@ -35,27 +35,25 @@ const LINES: Line[] = [
 ];
 
 /**
- * Section 4. Concrete builder workflow: one research task calling three paid
- * tools from a single capped allowance, while leaving your LLM bill untouched.
+ * Section 4. Concrete everyday builder task: one competitor brief paid per call
+ * from one allowance, displayed as a crisp hairline receipt with a Total row.
  */
 export function Scenario() {
   return (
-    <section className="scenario-section" aria-label="One research task, three tools, ten cents">
+    <section className="scenario-section" aria-label="One task, three tools, ten cents">
       <div className="container scenario-grid">
         <div className="scenario-thesis">
-          <h2 className="heading-1">One research task. Three tools. Ten cents.</h2>
+          <h2 className="heading-1">One task. Three tools. Ten cents.</h2>
           <p className="scenario-lede">
-            Ask your agent to write a competitor brief. It needs semantic search, a rendered JS
-            page, and a PDF pass — normally three separate API keys with no shared budget. With
-            Stipend, all three draw from one capped allowance.
+            Ask your agent to size up a competitor. Instead of juggling three separate accounts, it
+            pays a few cents per step from one allowance.
           </p>
 
           <div className="scenario-callout">
-            <p className="scenario-callout__title">Your model bill stays untouched.</p>
+            <p className="scenario-callout__title">Your AI subscription stays untouched.</p>
             <p className="scenario-callout__body">
-              Keep using your own Claude, OpenAI, or DeepSeek account as usual. Stipend only sits in
-              front of the paid tools your agent calls along the way, keeping one hard cap across
-              all of them.
+              Keep using Claude, ChatGPT, or DeepSeek as usual. Stipend only covers the extra tools
+              your agent calls along the way.
             </p>
           </div>
         </div>
@@ -63,7 +61,7 @@ export function Scenario() {
         <div className="receipt-ledger">
           <div className="receipt-head">
             <span className="receipt-head__title">Competitor brief</span>
-            <span className="receipt-head__meta">Three tool calls, one bypass</span>
+            <span className="receipt-head__meta">3 tool calls · 1 bypass</span>
           </div>
           <ol className="receipt-rows" aria-label="Competitor brief receipt">
             {LINES.map((line, index) => (
@@ -84,6 +82,13 @@ export function Scenario() {
               </li>
             ))}
           </ol>
+          <div className="receipt-foot">
+            <span className="receipt-foot__label">Total spent</span>
+            <span className="receipt-foot__right">
+              <span className="receipt-foot__total tabular">$0.10</span>
+              <span className="receipt-foot__meta tabular">0.3s total</span>
+            </span>
+          </div>
         </div>
       </div>
     </section>

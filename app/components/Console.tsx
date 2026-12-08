@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Plus } from '@phosphor-icons/react';
+import { ArrowLeft, Compass, House, Play, PlugsConnected, Plus, Receipt, SlidersHorizontal } from '@phosphor-icons/react';
+import { ConsoleTour, type TourStep } from './ConsoleTour';
 import { AgentPanel } from './AgentPanel';
 import { BrandMark } from './BrandMark';
 import { StartPanel } from './StartPanel';
@@ -43,35 +44,16 @@ interface TestCheck {
   at: string;
 }
 
-/** The mobile bar: one panel at a time at 390px. */
-const PANELS = [
-  { id: 'job', label: 'Job' },
-  { id: 'limits', label: 'Limits' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'ledger', label: 'Ledger' },
+const SECTIONS = [
+  { id: 'overview', label: 'Overview', icon: House },
+  { id: 'playground', label: 'Playground', icon: Play },
+  { id: 'limits', label: 'Limits', icon: SlidersHorizontal },
+  { id: 'connect', label: 'Connect', icon: PlugsConnected },
+  { id: 'ledger', label: 'Ledger', icon: Receipt },
 ] as const;
 
-type PanelId = (typeof PANELS)[number]['id'];
-
-/** The desktop workspace: two calm views instead of five stacked panels. */
-const VIEWS = [
-  { id: 'console', label: 'Console' },
-  { id: 'agent', label: 'Agent & Connect' },
-] as const;
-
-type ViewId = (typeof VIEWS)[number]['id'];
-
-/**
- * What each desktop view reveals, as the ids of the elements that actually
- * carry `role="tabpanel"`. The view bars are layout containers, not panels, so
- * pointing `aria-controls` at them would name something no assistive technology
- * can enter. `aria-controls` takes an id list, so the Console view names all
- * three of the panels it shows.
- */
-const VIEW_PANELS: Record<ViewId, string> = {
-  console: 'cx-panel-job cx-panel-limits cx-panel-ledger',
-  agent: 'cx-panel-agent',
-};
+type SectionId = (typeof SECTIONS)[number]['id'];
+const TOUR_STORAGE_KEY = 'stipend-console-tour-v1';
 
 /** A stable, human-readable id for a policy check, so a retry can name the first. */
 function checkRef(price: number, at: string): string {
@@ -102,8 +84,22 @@ export default function Console({
   const [connError, setConnError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [bootStage, setBootStage] = useState<'connecting' | 'slow' | 'failed'>('connecting');
-  const [mobileTab, setMobileTab] = useState<PanelId>('job');
-  const [view, setView] = useState<ViewId>('console');
+  const [section, setSection] = useState<SectionId>('overview');
+  const [tourOpen, setTourOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(TOUR_STORAGE_KEY)) {
+        const timer = window.setTimeout(() => setTourOpen(true), 600);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {}
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    try { localStorage.setItem(TOUR_STORAGE_KEY, 'done'); } catch {}
+  }, []);
   const [paused, setPaused] = useState(false);
   const [check, setCheck] = useState<TestCheck | null>(null);
   const failures = useRef(0);
@@ -434,8 +430,7 @@ export default function Console({
   const goLimits = () => {
     // The Limits panel lives in the Console workspace on desktop, and behind its
     // own tab at 390px. Switch both, so the scroll below lands on a visible panel.
-    setView('console');
-    setMobileTab('limits');
+    setSection('limits');
     window.setTimeout(() => {
       const panel = document.getElementById('cx-panel-limits');
       const reduced =
@@ -535,35 +530,58 @@ export default function Console({
       ? process.env.NEXT_PUBLIC_APP_URL ?? 'https://stipend-delta.vercel.app'
       : window.location.origin;
 
-  const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+  const onSectionKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const index = PANELS.findIndex((panel) => panel.id === mobileTab);
+    const index = SECTIONS.findIndex((item) => item.id === section);
     let nextIndex: number;
     if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = PANELS.length - 1;
-    else if (event.key === 'ArrowRight') nextIndex = (index + 1) % PANELS.length;
-    else nextIndex = (index - 1 + PANELS.length) % PANELS.length;
-    const next = PANELS[nextIndex].id;
-    setMobileTab(next);
-    document.getElementById(`cx-tab-${next}`)?.focus();
+    else if (event.key === 'End') nextIndex = SECTIONS.length - 1;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % SECTIONS.length;
+    else nextIndex = (index - 1 + SECTIONS.length) % SECTIONS.length;
+    const next = SECTIONS[nextIndex].id;
+    setSection(next);
+    document.getElementById(`cx-nav-${next}`)?.focus();
   };
 
-  const onViewKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const index = VIEWS.findIndex((item) => item.id === view);
-    let nextIndex: number;
-    if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = VIEWS.length - 1;
-    else if (event.key === 'ArrowRight') nextIndex = (index + 1) % VIEWS.length;
-    else nextIndex = (index - 1 + VIEWS.length) % VIEWS.length;
-    const next = VIEWS[nextIndex].id;
-    setView(next);
-    document.getElementById(`cx-view-${next}`)?.focus();
-  };
+  const tourSteps: TourStep[] = [
+    {
+      id: 'balance',
+      target: '[data-tour="overview-balance"]',
+      title: 'Your daily allowance',
+      body: 'Track what your agent spent today, how much budget is left, and its wallet balance in one scan.',
+      onEnter: () => setSection('overview'),
+    },
+    {
+      id: 'pause',
+      target: '[data-tour="pause-control"]',
+      title: 'Instant kill switch',
+      body: 'Freeze spending in one click anytime, or top up demo funds without touching your main wallet.',
+      onEnter: () => setSection('overview'),
+    },
+    {
+      id: 'playground',
+      target: '[data-tour="nav-playground"]',
+      title: 'Test calls safely',
+      body: 'Run a demo task, trigger a blocked overspend, or test a duplicate call before connecting a real agent.',
+      onEnter: () => setSection('playground'),
+    },
+    {
+      id: 'connect',
+      target: '[data-tour="nav-connect"]',
+      title: 'Connect via MCP',
+      body: 'Grab your MCP server config (URL + Bearer token) for Claude Code, Cursor, or OpenCode.',
+      onEnter: () => setSection('connect'),
+    },
+    {
+      id: 'ledger',
+      target: '[data-tour="nav-ledger"]',
+      title: 'Every receipt, logged',
+      body: 'Inspect every settled purchase and blocked call with exact amounts, settlement times, and on-chain links.',
+      onEnter: () => setSection('ledger'),
+    },
+  ];
 
   const checkBadge = (kind: CheckKind): { label: string; className: string } => {
     switch (kind) {
@@ -582,441 +600,436 @@ export default function Console({
     }
   };
 
+  const recentLedger = ledger.slice(0, 5);
+  const toggleQuickPause = async () => {
+    if (!policy || readOnly) return;
+    if (paused) {
+      await applyPolicy({ perCallCap: 1_000_000, dailyCap: policy.dailyCap });
+      setPaused(false);
+    } else {
+      await applyPolicy({ perCallCap: 1_000, dailyCap: policy.dailyCap });
+      setPaused(true);
+    }
+  };
+
   return (
-    <div className="cx-shell">
-      <header className="cx-topbar">
-        <div className="cx-topbar-inner">
+    <div className="cx-app-frame">
+      {/* Desktop Linear-style left sidebar */}
+      <aside className="cx-sidebar" aria-label="Console navigation">
+        <div className="cx-sidebar-top">
           <Link className="cx-brand" href="/" aria-label="Stipend home">
-            <BrandMark size={22} />
+            <BrandMark size={20} />
             <span className="cx-brand-name">Stipend</span>
           </Link>
 
-          <div className="cx-topbar-right">
-            {readOnly && <span className="cx-badge cx-badge--muted">Shared view</span>}
-            {data.fixture && <span className="cx-badge cx-badge--muted">Recorded</span>}
+          {!readOnly && agents.length > 0 && (
+            <label className="cx-sidebar-agent">
+              <span className="cx-sr-only">Active agent</span>
+              <select
+                className="cx-select cx-select--full"
+                value={active?.id ?? ''}
+                onChange={(event) => switchAgent(event.target.value)}
+              >
+                {agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                    {agent.demo && !/demo/i.test(agent.name) ? ' (demo)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
-            {!readOnly && agents.length > 0 && (
-              <label className="cx-select-wrap">
-                <span className="cx-sr-only">Active agent</span>
-                <select
-                  className="cx-select"
-                  value={active?.id ?? ''}
-                  onChange={(event) => switchAgent(event.target.value)}
+          <nav
+            className="cx-sidebar-nav"
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Console sections"
+            onKeyDown={onSectionKeyDown}
+          >
+            {SECTIONS.map((item) => {
+              const Icon = item.icon;
+              const isSelected = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  id={`cx-nav-${item.id}`}
+                  data-tour={`nav-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`cx-nav-item${isSelected ? ' is-active' : ''}`}
+                  onClick={() => setSection(item.id)}
                 >
-                  {agents.map((agent) => (
-                    <option key={agent.id} value={agent.id}>
-                      {agent.name}
-                      {agent.demo && !/demo/i.test(agent.name) ? ' (demo)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+                  <Icon size={16} weight="regular" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
+        <div className="cx-sidebar-foot">
+          {!readOnly && (
+            <Link className="cx-sidebar-action" href="/start">
+              <Plus size={14} weight="regular" aria-hidden="true" />
+              <span>New agent</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            className="cx-sidebar-action"
+            onClick={() => setTourOpen(true)}
+          >
+            <Compass size={15} weight="regular" aria-hidden="true" />
+            <span>Take a tour</span>
+          </button>
+          <div className="cx-sidebar-meta">
             <span className="cx-network">
               <span className="cx-network-dot" aria-hidden="true" />
-              devnet
+              {data.fixture ? 'sandbox' : 'devnet'}
             </span>
-
             <ThemeToggle className="theme-toggle--surface" />
+          </div>
+        </div>
+      </aside>
 
-            <Link
-              className="cx-top-link cx-top-link--icon"
-              href={readOnly ? '/' : '/start'}
-              aria-label={readOnly ? 'Back to home' : 'Create a new agent'}
-            >
-              {readOnly ? (
-                <>
-                  <ArrowLeft size={16} weight="regular" aria-hidden="true" />
-                  <span>Back to home</span>
-                </>
-              ) : (
-                <>
-                  <Plus size={14} weight="regular" aria-hidden="true" />
-                  <span>New agent</span>
-                </>
-              )}
+      {/* Mobile compact topbar + horizontal section strip (< 960px) */}
+      <header className="cx-mobile-bar">
+        <div className="cx-mobile-bar__top">
+          <Link className="cx-brand" href="/" aria-label="Stipend home">
+            <BrandMark size={20} />
+            <span className="cx-brand-name">Stipend</span>
+          </Link>
+          <div className="cx-mobile-bar__right">
+            {!readOnly && agents.length > 0 && (
+              <select
+                className="cx-select"
+                aria-label="Active agent"
+                value={active?.id ?? ''}
+                onChange={(event) => switchAgent(event.target.value)}
+              >
+                {agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <ThemeToggle className="theme-toggle--surface" />
+            <Link className="cx-top-link cx-top-link--icon" href={readOnly ? '/' : '/start'} aria-label={readOnly ? 'Back to home' : 'New agent'}>
+              {readOnly ? <ArrowLeft size={16} weight="regular" /> : <Plus size={15} weight="regular" />}
             </Link>
           </div>
         </div>
-      </header>
-
-      <main className="cx-main">
-        <h1 className="cx-sr-only">Stipend Agent Console</h1>
-        <StatusStrip
-          spentToday={data.spentToday ?? 0}
-          policy={policy}
-          agentTokens={walletBalance}
-          ledger={ledger}
-        />
-
-        {(actionError || connError) && (
-          <div className="cx-banner cx-banner--error" role="alert">
-            <span className="cx-banner-text">{actionError ?? connError}</span>
-            <button
-              type="button"
-              className="cx-btn cx-btn--ghost cx-btn--small"
-              onClick={() => {
-                setActionError(null);
-                setConnError(null);
-                void loadState(true);
-              }}
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {atLimit && (
-          <div className="cx-banner cx-banner--limit" role="status">
-            <span className="cx-banner-text">
-              <span className="cx-badge cx-badge--refused">REFUSED · PRE-SIGNATURE</span> — the daily
-              cap is reached. New purchases are refused before signing; 0 lamports move.
-            </span>
-            <button type="button" className="cx-btn cx-btn--ghost cx-btn--small" onClick={goLimits}>
-              Adjust limits
-            </button>
-          </div>
-        )}
-
-        {/*
-          Desktop: two calm views. Mobile: four compact tabs over the same panels.
-          Both are plain underline bars — no box, no second border layer.
-        */}
-        <div
-          className="cx-views"
-          role="tablist"
-          aria-label="Console workspace"
-          onKeyDown={onViewKeyDown}
-        >
-          {VIEWS.map((item) => (
+        <div className="cx-mobile-tabs" role="tablist" aria-label="Console sections">
+          {SECTIONS.map((item) => (
             <button
               key={item.id}
               type="button"
               role="tab"
-              id={`cx-view-${item.id}`}
-              aria-controls={VIEW_PANELS[item.id]}
-              aria-selected={view === item.id}
-              tabIndex={view === item.id ? 0 : -1}
-              className="cx-view-tab"
-              onClick={() => setView(item.id)}
+              aria-selected={section === item.id}
+              className={`cx-mobile-tab${section === item.id ? ' is-active' : ''}`}
+              onClick={() => setSection(item.id)}
             >
               {item.label}
             </button>
           ))}
         </div>
+      </header>
 
-        <div className="cx-tabs" role="tablist" aria-label="Console panels" onKeyDown={onTabKeyDown}>
-          {PANELS.map((panel) => (
-            <button
-              key={panel.id}
-              type="button"
-              role="tab"
-              id={`cx-tab-${panel.id}`}
-              aria-controls={`cx-panel-${panel.id}`}
-              aria-selected={mobileTab === panel.id}
-              tabIndex={mobileTab === panel.id ? 0 : -1}
-              className="cx-tab"
-              onClick={() => setMobileTab(panel.id)}
-            >
-              {panel.label}
-            </button>
-          ))}
-        </div>
+      {/* Calm single-purpose main canvas */}
+      <main className="cx-canvas">
+        <div className="cx-canvas-inner">
+          <div className="cx-page-head">
+            <div>
+              <h1 className="cx-page-title">
+                {SECTIONS.find((x) => x.id === section)?.label ?? 'Overview'}
+              </h1>
+              <p className="cx-page-sub">
+                {section === 'overview' && 'Current allowance, quick controls, and latest receipts.'}
+                {section === 'playground' && 'Test tool calls, refusals, and duplicate checks safely.'}
+                {section === 'limits' && 'Per-call cap, daily budget, and instant spending pause.'}
+                {section === 'connect' && 'MCP server config, API token, and allowed vendors.'}
+                {section === 'ledger' && 'Every settled purchase and blocked call for this agent.'}
+              </p>
+            </div>
+            {readOnly && <span className="cx-badge cx-badge--muted">Shared · Read only</span>}
+          </div>
 
-        <div
-          className="cx-grid cx-workspace"
-          id="cx-workspace-console"
-          data-view={view === 'console' ? 'on' : 'off'}
-          data-tab={mobileTab === 'agent' ? 'off' : 'on'}
-        >
-          <div
-            className="cx-column cx-column--job"
-            id="cx-panel-job"
-            data-cx-panel="job"
-            data-active={mobileTab === 'job' ? 'true' : undefined}
-            role="tabpanel"
-            aria-labelledby="cx-tab-job"
-            tabIndex={0}
-          >
-            {readOnly && snapshot?.agent && (
-              <section className="cx-panel" aria-labelledby="cx-shared-title">
-                <div className="cx-panel-head">
-                  <h2 className="cx-panel-title" id="cx-shared-title">
-                    Shared view
-                  </h2>
-                  <span className="cx-badge cx-badge--muted">Read only</span>
-                </div>
-                <p className="cx-note">
-                  You are looking at <strong>{snapshot.agent.name}</strong> without its key. You can
-                  see what it bought and what it cost. You cannot spend, change a limit, or see the
-                  key.
-                </p>
-                <dl className="cx-facts">
-                  <div className="cx-fact">
-                    <dt>Spent today</dt>
-                    <dd>{usd(data.spentToday ?? 0)}</dd>
-                  </div>
-                  <div className="cx-fact">
-                    <dt>Balance</dt>
-                    <dd>{usd(snapshot.agent.tokensRaw ?? 0)}</dd>
-                  </div>
-                  <div className="cx-fact">
-                    <dt>Purchases</dt>
-                    <dd>{ledger.filter((entry) => entry.decision === 'settled').length}</dd>
-                  </div>
-                  <div className="cx-fact">
-                    <dt>Refused</dt>
-                    <dd>{refusedCount}</dd>
-                  </div>
-                </dl>
-              </section>
-            )}
+          {(actionError || connError) && (
+            <div className="cx-banner cx-banner--error" role="alert">
+              <span className="cx-banner-text">{actionError ?? connError}</span>
+              <button
+                type="button"
+                className="cx-btn cx-btn--ghost cx-btn--small"
+                onClick={() => {
+                  setActionError(null);
+                  setConnError(null);
+                  void loadState(true);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
-            {!isDemo && active && !readOnly && (
-              <StartPanel
-                agent={active}
-                baseUrl={baseUrl}
-                balanceRaw={walletBalance}
-                onFund={() => void fundAgent()}
-                funding={busy !== null}
-              />
-            )}
+          {atLimit && (
+            <div className="cx-banner cx-banner--limit" role="status">
+              <span className="cx-banner-text">
+                <span className="cx-badge cx-badge--refused">REFUSED · PRE-SIGNATURE</span> — Daily cap reached. New calls stop at $0.
+              </span>
+              <button type="button" className="cx-btn cx-btn--ghost cx-btn--small" onClick={() => setSection('limits')}>
+                Adjust limits
+              </button>
+            </div>
+          )}
 
-            {isDemo && !readOnly && (
-              <section className="cx-panel" aria-labelledby="cx-job-title">
-                <div className="cx-panel-head">
-                  <h2 className="cx-panel-title" id="cx-job-title">
-                    Job
-                  </h2>
-                  <span className="cx-panel-note">
-                    {run ? `${run.mode} · ${run.status}` : atLimit ? 'daily cap reached' : 'no active run'}
-                  </span>
-                </div>
+          {/* 1. OVERVIEW */}
+          {section === 'overview' && (
+            <div className="cx-view-stack">
+              <div data-tour="overview-balance">
+                <StatusStrip
+                  spentToday={data.spentToday ?? 0}
+                  policy={policy}
+                  agentTokens={walletBalance}
+                  ledger={ledger}
+                />
+              </div>
 
-                {paused && (
-                  <div className="cx-banner" role="status">
-                    <span className="cx-banner-text">
-                      Spending is paused. Resume in Limits to run a task.
-                    </span>
+              {!readOnly && (
+                <div className="cx-quick-bar" data-tour="pause-control">
+                  <div className="cx-quick-bar__left">
                     <button
                       type="button"
-                      className="cx-btn cx-btn--ghost cx-btn--small"
-                      onClick={goLimits}
+                      className={`cx-btn ${paused ? 'cx-btn--primary' : 'cx-btn--ghost'}`}
+                      onClick={() => void toggleQuickPause()}
+                      disabled={running || busy !== null}
                     >
-                      Adjust limits
+                      {paused ? 'Resume spending' : 'Pause spending'}
+                    </button>
+                    {isDemo && (
+                      <button
+                        type="button"
+                        className="cx-btn cx-btn--ghost"
+                        onClick={() => void fundAgent()}
+                        disabled={busy !== null}
+                      >
+                        Fund 25 dUSD
+                      </button>
+                    )}
+                  </div>
+                  <div className="cx-quick-bar__right">
+                    <button
+                      type="button"
+                      className="cx-link-btn"
+                      onClick={() => setSection('playground')}
+                    >
+                      Test a call →
+                    </button>
+                    <button
+                      type="button"
+                      className="cx-link-btn"
+                      onClick={() => setSection('connect')}
+                    >
+                      Connect MCP →
                     </button>
                   </div>
-                )}
+                </div>
+              )}
 
-                <label className="cx-field">
-                  <span className="cx-label">Goal</span>
-                  <textarea
-                    className="cx-textarea"
-                    value={goal}
-                    rows={3}
-                    onChange={(event) => setGoal(event.target.value)}
-                    spellCheck={false}
-                  />
-                </label>
-
-                <div className="cx-actions cx-actions--job">
+              <section className="cx-panel" aria-label="Recent activity">
+                <div className="cx-panel-head">
+                  <h2 className="cx-panel-title">Recent activity</h2>
                   <button
                     type="button"
-                    className="cx-btn cx-btn--primary"
-                    onClick={() => void startRun('normal')}
-                    disabled={running || busy !== null || paused}
+                    className="cx-link-btn"
+                    onClick={() => setSection('ledger')}
                   >
-                    {busy === 'normal' || running ? 'Running…' : 'Run demo task'}
-                  </button>
-                  <button
-                    type="button"
-                    className="cx-btn cx-btn--ghost"
-                    onClick={() => void startRun('rogue')}
-                    disabled={running || busy !== null || paused}
-                  >
-                    Test refusal
-                  </button>
-                  <button
-                    type="button"
-                    className="cx-btn cx-btn--ghost"
-                    onClick={() => void sendTest402()}
-                    disabled={check?.kind === 'checking'}
-                  >
-                    {check?.kind === 'checking' ? 'Checking policy…' : 'Send test 402'}
+                    View all ({ledger.length}) →
                   </button>
                 </div>
-
-                <RunSteps
-                  run={run}
-                  onStart={!paused && !running ? () => void startRun('normal') : undefined}
-                />
-
-                {check && (
-                  <div
-                    className={`cx-trace cx-trace--${
-                      check.kind === 'allow'
-                        ? 'ok'
-                        : check.kind === 'refused' || check.kind === 'limit' || check.kind === 'error'
-                          ? 'refused'
-                          : check.kind === 'duplicate'
-                            ? 'duplicate'
-                            : 'pending'
-                    }`}
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <div className="cx-trace-head">
-                      <span className="cx-trace-key">HTTP 402 test</span>
-                      <span className="cx-num">${(check.price / 1_000_000).toFixed(2)}</span>
-                      <span className={`cx-badge ${checkBadge(check.kind).className}`}>
-                        {checkBadge(check.kind).label}
-                      </span>
-                      {check.kind === 'limit' && (
-                        <span className="cx-badge cx-badge--refused">REFUSED · PRE-SIGNATURE</span>
-                      )}
-                    </div>
-
-                    {check.kind === 'checking' ? (
-                      <>
-                        <div className="cx-skel-row" aria-hidden="true">
-                          <span className="cx-skel cx-skel--wide" />
-                          <span className="cx-skel cx-skel--short" />
-                        </div>
-                        <div className="cx-skel-row" aria-hidden="true">
-                          <span className="cx-skel cx-skel--wide" />
-                          <span className="cx-skel cx-skel--short" />
-                        </div>
-                        <p className="cx-trace-note">Checking policy… nothing is being signed.</p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="cx-trace-row">
-                          <span className="cx-trace-key">Quote</span>
-                          <span>
-                            <span className="cx-mono">/api/paid/market-intel</span> ·{' '}
-                            <span className="cx-num">$0.04</span>
-                          </span>
-                        </div>
-                        <div className="cx-trace-row">
-                          <span className="cx-trace-key">Decision</span>
-                          <span>
-                            {check.kind === 'allow'
-                              ? 'Policy permits this purchase.'
-                              : check.kind === 'duplicate'
-                                ? 'Identical quote retried. The first check already answered it.'
-                                : check.kind === 'error'
-                                  ? (check.message ?? 'The policy check failed.')
-                                  : (check.result?.reason ?? 'The policy refused this purchase.')}
-                          </span>
-                        </div>
-                        {check.kind === 'limit' && check.result && (
-                          <div className="cx-trace-row">
-                            <span className="cx-trace-key">Daily budget</span>
-                            <span className="cx-num">
-                              {usd(check.result.spentToday)} of {usd(check.result.policy?.dailyCap ?? 0)}{' '}
-                              spent
-                            </span>
-                          </div>
-                        )}
-                        <div className="cx-trace-row">
-                          <span className="cx-trace-key">Spent</span>
-                          <span className="cx-num">0 lamports</span>
-                        </div>
-                        <div className="cx-trace-row">
-                          <span className="cx-trace-key">Check reference</span>
-                          <span className="cx-trace-ref">{check.ref}</span>
-                        </div>
-                        {check.originalRef && (
-                          <div className="cx-trace-row">
-                            <span className="cx-trace-key">Original check</span>
-                            <span className="cx-trace-ref">{check.originalRef}</span>
-                          </div>
-                        )}
-                        <p className="cx-trace-note">
-                          {check.kind === 'allow'
-                            ? 'Nothing is signed in this preview — a real purchase signs only after the same policy passes.'
-                            : check.kind === 'duplicate'
-                              ? 'The retry is skipped before signing, so the same quote cannot be charged twice.'
-                              : 'Refused before any signature existed, so no money moved.'}
-                        </p>
-                        {(check.kind === 'limit' || check.kind === 'refused') && (
-                          <div className="cx-actions">
-                            <button
-                              type="button"
-                              className="cx-btn cx-btn--ghost cx-btn--small"
-                              onClick={goLimits}
-                            >
-                              Adjust limits
-                            </button>
-                          </div>
-                        )}
-                        {check.kind === 'error' && (
-                          <div className="cx-actions">
-                            <button
-                              type="button"
-                              className="cx-btn cx-btn--ghost cx-btn--small"
-                              onClick={() => void sendTest402()}
-                            >
-                              Retry
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    )}
+                {recentLedger.length === 0 ? (
+                  <p className="cx-note">
+                    No calls yet. Open <strong>Playground</strong> to run a test call, or connect this agent via MCP.
+                  </p>
+                ) : (
+                  <div className="cx-recent-list">
+                    {recentLedger.map((entry) => (
+                      <div className="cx-recent-row" key={entry.id}>
+                        <span className="cx-recent-service">
+                          <span className="cx-recent-name">{entry.serviceName ?? entry.serviceId}</span>
+                          <span className="cx-mono cx-recent-ep">{entry.serviceId}</span>
+                        </span>
+                        <span className="cx-num cx-recent-price">
+                          {entry.decision === 'settled' ? `-${usd(entry.price)}` : usd(entry.price)}
+                        </span>
+                        <span
+                          className={`cx-badge ${
+                            entry.decision === 'settled' ? 'cx-badge--allow' : 'cx-badge--refused'
+                          }`}
+                        >
+                          {entry.decision.toUpperCase()}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </section>
-            )}
-
-            {isDemo && <RunsTable runs={data.runSummaries ?? []} />}
-          </div>
-
-          <div
-            className="cx-panel cx-panel--limits"
-            id="cx-panel-limits"
-            data-cx-panel="limits"
-            data-active={mobileTab === 'limits' ? 'true' : undefined}
-            role="tabpanel"
-            aria-labelledby="cx-tab-limits"
-            tabIndex={0}
-          >
-            <div className="cx-panel-head">
-              <h2 className="cx-panel-title">Limits</h2>
-              <span className="cx-panel-note">checked before signing</span>
             </div>
-            <LimitsEditor
-              policy={policy}
-              agentId={agentId ?? active?.id}
-              onApply={applyPolicy}
-              readOnly={readOnly}
-              busy={running}
-              onPauseChange={setPaused}
-            />
-          </div>
+          )}
 
-          <LedgerTable
-            ledger={ledger}
-            onSendTest402={isDemo && !readOnly ? () => void sendTest402() : undefined}
-            onAdjustLimits={goLimits}
-            mobileActive={mobileTab === 'ledger'}
-          />
-        </div>
+          {/* 2. PLAYGROUND */}
+          {section === 'playground' && (
+            <div className="cx-view-stack">
+              {!isDemo && active && !readOnly && (
+                <StartPanel
+                  agent={active}
+                  baseUrl={baseUrl}
+                  balanceRaw={walletBalance}
+                  onFund={() => void fundAgent()}
+                  funding={busy !== null}
+                />
+              )}
 
-        <div
-          className="cx-grid cx-workspace"
-          id="cx-workspace-agent"
-          data-view={view === 'agent' ? 'on' : 'off'}
-          data-tab={mobileTab === 'agent' ? 'on' : 'off'}
-        >
-          <div
-            className="cx-agent-slot"
-            id="cx-panel-agent"
-            role="tabpanel"
-            aria-labelledby="cx-tab-agent"
-            tabIndex={0}
-          >
-            {active && (
+              {isDemo && !readOnly && (
+                <section className="cx-panel" aria-labelledby="cx-job-title">
+                  <div className="cx-panel-head">
+                    <h2 className="cx-panel-title" id="cx-job-title">
+                      Run a test task
+                    </h2>
+                    <span className="cx-panel-note">
+                      {run ? `${run.mode} · ${run.status}` : atLimit ? 'daily cap reached' : 'ready'}
+                    </span>
+                  </div>
+
+                  {paused && (
+                    <div className="cx-banner" role="status">
+                      <span className="cx-banner-text">
+                        Spending is paused. Resume in Limits to run a task.
+                      </span>
+                      <button
+                        type="button"
+                        className="cx-btn cx-btn--ghost cx-btn--small"
+                        onClick={() => setSection('limits')}
+                      >
+                        Adjust limits
+                      </button>
+                    </div>
+                  )}
+
+                  <label className="cx-field">
+                    <span className="cx-label">Goal</span>
+                    <textarea
+                      className="cx-textarea"
+                      value={goal}
+                      rows={3}
+                      onChange={(event) => setGoal(event.target.value)}
+                      spellCheck={false}
+                    />
+                  </label>
+
+                  <div className="cx-actions cx-actions--job">
+                    <button
+                      type="button"
+                      className="cx-btn cx-btn--primary"
+                      onClick={() => void startRun('normal')}
+                      disabled={running || busy !== null || paused}
+                    >
+                      {busy === 'normal' || running ? 'Running…' : 'Run demo task'}
+                    </button>
+                    <button
+                      type="button"
+                      className="cx-btn cx-btn--ghost"
+                      onClick={() => void startRun('rogue')}
+                      disabled={running || busy !== null || paused}
+                    >
+                      Test refusal
+                    </button>
+                    <button
+                      type="button"
+                      className="cx-btn cx-btn--ghost"
+                      onClick={() => void sendTest402()}
+                      disabled={check?.kind === 'checking'}
+                    >
+                      {check?.kind === 'checking' ? 'Checking policy…' : 'Send test 402'}
+                    </button>
+                  </div>
+
+                  <RunSteps
+                    run={run}
+                    onStart={!paused && !running ? () => void startRun('normal') : undefined}
+                  />
+
+                  {check && (
+                    <div
+                      className={`cx-trace cx-trace--${
+                        check.kind === 'allow'
+                          ? 'ok'
+                          : check.kind === 'refused' || check.kind === 'limit' || check.kind === 'error'
+                            ? 'refused'
+                            : check.kind === 'duplicate'
+                              ? 'duplicate'
+                              : 'pending'
+                      }`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <div className="cx-trace-head">
+                        <span className="cx-trace-key">HTTP 402 test</span>
+                        <span className="cx-num">${(check.price / 1_000_000).toFixed(2)}</span>
+                        <span className={`cx-badge ${checkBadge(check.kind).className}`}>
+                          {checkBadge(check.kind).label}
+                        </span>
+                      </div>
+                      <div className="cx-trace-row">
+                        <span className="cx-trace-key">Decision</span>
+                        <span>
+                          {check.kind === 'allow'
+                            ? 'Policy permits this purchase.'
+                            : check.kind === 'duplicate'
+                              ? 'Identical quote retried — skipped before charging twice.'
+                              : check.kind === 'error'
+                                ? (check.message ?? 'The policy check failed.')
+                                : (check.result?.reason ?? 'The policy refused this purchase.')}
+                        </span>
+                      </div>
+                      <div className="cx-trace-row">
+                        <span className="cx-trace-key">Spent</span>
+                        <span className="cx-num">0 lamports</span>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {isDemo && <RunsTable runs={data.runSummaries ?? []} />}
+            </div>
+          )}
+
+          {/* 3. LIMITS */}
+          {section === 'limits' && (
+            <div className="cx-view-stack cx-view-stack--narrow">
+              <section className="cx-panel" id="cx-panel-limits">
+                <div className="cx-panel-head">
+                  <h2 className="cx-panel-title">Spending limits</h2>
+                  <span className="cx-panel-note">enforced before every charge</span>
+                </div>
+                <LimitsEditor
+                  policy={policy}
+                  agentId={agentId ?? active?.id}
+                  onApply={applyPolicy}
+                  readOnly={readOnly}
+                  busy={running}
+                  onPauseChange={setPaused}
+                />
+              </section>
+            </div>
+          )}
+
+          {/* 4. CONNECT */}
+          {section === 'connect' && active && (
+            <div className="cx-view-stack">
               <AgentPanel
                 agent={active}
                 snapshot={snapshot}
@@ -1026,33 +1039,46 @@ export default function Console({
                 onAllowlist={(list) => void applyAllowlist(list)}
                 funding={busy !== null}
               />
-            )}
-          </div>
-        </div>
+            </div>
+          )}
 
-        <footer className="cx-footer">
-          <span>
-            mint{' '}
-            <a
-              className="cx-mono"
-              href={`https://explorer.solana.com/address/${snapshot?.mint}?cluster=devnet`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {shortAddress(snapshot?.mint ?? '', 6)}
-            </a>{' '}
-            · {snapshot?.rpcHost}
-          </span>
-          <span>
-            treasury {snapshot?.treasury.sol.toFixed(3)} SOL
-            {/* A view link only sees its own agent, so it cannot count the others. */}
-            {agents.length > 0
-              ? ` · ${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · `
-              : ' · '}
-            engine {data.llm?.configured ? data.llm.label : 'deterministic'}
-          </span>
-        </footer>
+          {/* 5. LEDGER */}
+          {section === 'ledger' && (
+            <div className="cx-view-stack">
+              <LedgerTable
+                ledger={ledger}
+                onSendTest402={isDemo && !readOnly ? () => void sendTest402() : undefined}
+                onAdjustLimits={() => setSection('limits')}
+                mobileActive
+              />
+            </div>
+          )}
+
+          <footer className="cx-footer">
+            <span>
+              mint{' '}
+              <a
+                className="cx-mono"
+                href={`https://explorer.solana.com/address/${snapshot?.mint}?cluster=devnet`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {shortAddress(snapshot?.mint ?? '', 6)}
+              </a>{' '}
+              · {snapshot?.rpcHost}
+            </span>
+            <span>
+              treasury {snapshot?.treasury.sol.toFixed(3)} SOL
+              {agents.length > 0
+                ? ` · ${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} · `
+                : ' · '}
+              engine {data.llm?.configured ? data.llm.label : 'deterministic'}
+            </span>
+          </footer>
+        </div>
       </main>
+
+      <ConsoleTour steps={tourSteps} open={tourOpen} onClose={closeTour} />
     </div>
   );
 }
