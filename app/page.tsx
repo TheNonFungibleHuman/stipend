@@ -1,39 +1,37 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { BrandMark } from './components/BrandMark';
-import { ConsolePreview } from './components/ConsolePreview';
 import { Faq } from './components/Faq';
 import { HowItWorks } from './components/HowItWorks';
 import { LandingShell } from './components/LandingShell';
-import { PolicyGate } from './components/PolicyGate';
 import { Proof } from './components/Proof';
 import { Scenario } from './components/Scenario';
 import { SiteNav } from './components/SiteNav';
 import { TaglineReveal } from './components/TaglineReveal';
 
 export const metadata = {
-  title: 'Stipend — Budget-enforced Solana wallets for AI agents.',
+  title: 'Stipend — One prepaid key for every paid agent tool.',
   description:
-    'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs one call at a time, and the receipts settle on Solana in about a tenth of a second.',
+    'Skip juggling separate accounts, API keys, and expiring credits for search, scraping, and PDF tools. Fund one balance, set per-call and daily caps, and connect Stipend over MCP.',
 };
 
 const RAILS = [
   {
-    k: 'Card rails',
-    v: '$0.30 + 2.9%',
-    note: 'Charged on every transaction — a four-cent sale loses twenty-six cents before delivery.',
+    k: 'Separate tool accounts',
+    v: '5 keys, 5 bills',
+    note: 'Chaining search, scraping, and extraction means separate API keys, separate dashboards, and unused monthly credits expiring.',
     tone: 'refused' as const,
   },
   {
-    k: 'Solana settlement',
-    v: '5,000 lamports',
-    note: 'About a tenth of a cent at $190 a SOL — the only reason per-call pricing exists.',
+    k: 'One Stipend allowance',
+    v: '1 MCP server',
+    note: 'Add Stipend once to your agent config. Pay per call from one shared balance across every tool — nothing expires, nothing auto-renews.',
     tone: 'settled' as const,
   },
   {
-    k: 'What changes',
-    v: 'Per-call buying',
-    note: 'An agent pays two cents for one answer from a vendor that normally demands a card and a monthly plan.',
+    k: 'Hard spending caps',
+    v: 'Blocked at $0',
+    note: 'Set a per-call cap and a daily limit once. If an agent loops overnight or hits an expensive endpoint, it stops cold.',
     tone: 'neutral' as const,
   },
 ];
@@ -73,31 +71,31 @@ export default function Landing() {
           <div className="hero-content hero-intro">
             <div className="hero-copy">
               <h1 className="display-hero hero-title">
-                Your agent gets a budget.
+                One prepaid key
                 <br />
-                Not your keys.
+                for every agent tool.
               </h1>
               <p className="hero-sub">
-                Budget-enforced Solana wallets for AI agents. An agent with your card is an agent
-                you cannot audit — give it a spending policy checked before every signature, and
-                0.1s settlement.
+                Skip juggling separate accounts, API keys, and expiring credits for search,
+                scraping, and PDF tools. Fund one balance, set per-call and daily caps, and connect
+                Stipend over MCP.
               </p>
               <div className="hero-actions">
                 <Link className="btn-pill" href="/start">
-                  Create your agent
+                  Create an allowance
                 </Link>
                 <Link className="link-quiet" href="/app">
-                  Open demo console →
+                  Open live demo →
                 </Link>
               </div>
-              <p className="hero-micro">2 min setup · free devnet · no card required</p>
+              <p className="hero-micro">
+                Works with Claude Code, Cursor &amp; OpenCode · 2 min setup · free sandbox
+              </p>
             </div>
-
-            <PolicyGate />
           </div>
         </section>
 
-        <section className="rails-strip" aria-label="Card rails compared with Solana settlement">
+        <section className="rails-strip" aria-label="Separate tool accounts compared with Stipend">
           <div className="container rails-strip__grid">
             {RAILS.map((rail) => (
               <div className="rails-cell" key={rail.k}>
@@ -115,11 +113,9 @@ export default function Landing() {
 
         <HowItWorks />
 
-        <section className="proof-band" aria-label="Solana fee comparison and console preview">
+        <section className="proof-band" aria-label="Why pay-per-call works down to a penny">
           <div className="container">
             <Proof />
-            <div className="proof-band__divider" />
-            <ConsolePreview />
           </div>
         </section>
 
@@ -128,17 +124,17 @@ export default function Landing() {
         <section className="closing-cta" aria-labelledby="closing-title">
           <div className="container closing-cta__inner">
             <h2 className="heading-1" id="closing-title">
-              Give your agent a budget today.
+              One allowance for every tool your agent calls.
             </h2>
             <p className="closing-cta__sub">
-              Starts on Solana devnet in two minutes. No card on file.
+              Try it in the free sandbox in two minutes. Connects via MCP or HTTP.
             </p>
             <div className="closing-cta__actions">
               <Link className="btn-pill" href="/start">
-                Create your agent
+                Create an allowance
               </Link>
               <Link className="link-quiet" href="/app">
-                Open demo console →
+                Open live demo →
               </Link>
             </div>
           </div>
@@ -153,43 +149,32 @@ export default function Landing() {
               <span>Stipend</span>
             </Link>
             <p className="colophon__descriptor">
-              Stipend — Budget-enforced Solana wallets for AI agents. Policy before signature,
-              settlement in a tenth of a second.
+              Stipend — One prepaid allowance for paid AI agent tools. Hard caps, live receipts,
+              zero API key sprawl.
             </p>
           </div>
 
-          <nav className="colophon__col" aria-labelledby="colophon-product">
-            <h2 className="colophon__k" id="colophon-product">
-              Product
-            </h2>
+          <div className="colophon__col">
+            <span className="colophon__heading">Product</span>
             <Link href="/#how-it-works">How it works</Link>
-            <Link href="/app">Demo Console</Link>
-            <a href="https://stipend.docs7.io" target="_blank" rel="noreferrer">
-              Docs
-            </a>
-          </nav>
+            <Link href="/app">Live Demo</Link>
+            <Link href="/docs">Docs</Link>
+          </div>
 
-          <nav className="colophon__col" aria-labelledby="colophon-protocol">
-            <h2 className="colophon__k" id="colophon-protocol">
-              Protocol
-            </h2>
-            <Link href="/app">Devnet Status</Link>
+          <div className="colophon__col">
+            <span className="colophon__heading">Reference</span>
+            <Link href="/api/health">API Status</Link>
             <a href="https://explorer.solana.com/?cluster=devnet" target="_blank" rel="noreferrer">
-              Explorer
+              Receipt Explorer
             </a>
             <Link href="/#faq">FAQ</Link>
-          </nav>
+          </div>
 
-          <nav className="colophon__col" aria-labelledby="colophon-start">
-            <h2 className="colophon__k" id="colophon-start">
-              Start
-            </h2>
-            <Link href="/start">Create your agent</Link>
-            <a href="https://stipend.docs7.io/get-started" target="_blank" rel="noreferrer">
-              Get started
-            </a>
-            <Link href="/#how-it-works">Policy mechanics</Link>
-          </nav>
+          <div className="colophon__col">
+            <span className="colophon__heading">Start</span>
+            <Link href="/start">Create an allowance</Link>
+            <Link href="/#how-it-works">Cap enforcement</Link>
+          </div>
         </div>
       </footer>
     </LandingShell>

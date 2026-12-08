@@ -1,16 +1,17 @@
+import { ManifoldFigure } from './ManifoldFigure';
+
 const SENTENCE =
-  'Card rails take thirty cents on a four-cent answer. Your agent should never need a monthly plan just to read one page.';
+  'Your coding agent shouldn’t need five API keys and five billing dashboards just to research a page and read a PDF.';
 
 const WORDS = SENTENCE.split(' ');
 
 /**
- * Section 3. The words are separate spans only so the shell's ScrollTrigger can
- * scrub their opacity. Screen readers get the sentence once from the sr-only
- * span; the visible word spans are hidden so they are not announced twice.
+ * Section 3. Editorial statement paired with the frameless Manifold Switchboard
+ * showing five separate tool API keys converging into one Stipend MCP allowance.
  */
 export function TaglineReveal() {
   return (
-    <section className="tagline-section" aria-label="Why per-call buying exists">
+    <section className="tagline-section" aria-label="One allowance instead of five API keys">
       <div className="container">
         <p className="tagline-text">
           <span className="sr-only">{SENTENCE}</span>
@@ -21,6 +22,8 @@ export function TaglineReveal() {
             </span>
           ))}
         </p>
+
+        <ManifoldFigure />
       </div>
     </section>
   );
