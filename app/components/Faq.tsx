@@ -3,24 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Plus } from '@phosphor-icons/react';
 
-const SNIPPET = `# 1 · ask the vendor — the 402 carries the price
-curl -X POST https://your-app/api/paid/market-intel \\
-  -H "x-agent-token: $STIPEND_TOKEN" \\
-  -H "content-type: application/json" \\
-  -d '{"query":"ai observability pricing"}'
-
-# 2 · authorise against your caps. 403 means the policy refused it.
-curl -X POST https://your-app/api/agents/$AGENT_ID/authorize \\
-  -H "x-agent-token: $STIPEND_TOKEN" \\
-  -H "content-type: application/json" \\
-  -d '{"serviceId":"market-intel"}'
-
-# 3 · retry with proof. The seller re-reads the chain, then returns data.
-curl -X POST https://your-app/api/paid/market-intel \\
-  -H "x-agent-token: $STIPEND_TOKEN" \\
-  -H "x-payment: $PAYMENT_HEADER" \\
-  -H "content-type: application/json" \\
-  -d '{"query":"ai observability pricing"}'`;
+const SNIPPET = `{
+  "mcpServers": {
+    "stipend": {
+      "url": "https://stipend-delta.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <your_agent_token>"
+      }
+    }
+  }
+}`;
 
 export function Faq() {
   const [copied, setCopied] = useState(false);
@@ -47,51 +39,23 @@ export function Faq() {
 
   const items: Array<{ q: string; a: React.ReactNode }> = [
     {
-      q: 'Is this a router that finds the cheapest vendor?',
+      q: 'Does this replace my Claude, OpenAI, or DeepSeek plan?',
       a: (
         <p>
-          No. Nothing here picks a vendor for you — your agent, or your own code, decides what to
-          buy. Stipend does the two things that decision cannot do for itself: it pays a vendor that
-          has no account for you, and it refuses anything outside your caps before a signature
-          exists. A router optimises price across models you already have access to; this is the
-          layer that gives an agent access at all.
+          No. Keep using your own AI model subscription or API key as usual. Stipend only covers the
+          extra paid tools your agent calls along the way — web search, page scraping, PDF parsing,
+          and data APIs — under one shared budget.
         </p>
       ),
     },
     {
-      q: 'DeepSeek / OpenAI already bill me per call. What does this add?',
-      a: (
-        <p>
-          A different layer, and your model invoice is untouched. Your provider already bills per
-          token and already lets you set a usage limit, so there is nothing to fix there. Stipend is
-          for everything else the agent needs: the search API, the headless browser, the OCR pass,
-          the dataset vendor. Each of those normally wants an account, a card on file and a monthly
-          plan, and none of them will sell you one page for three cents. That gap is the product.
-        </p>
-      ),
-    },
-    {
-      q: 'When would I not need Stipend?',
-      a: (
-        <p>
-          If your agent only ever calls one vendor, that vendor already bills per call, and you are
-          happy with its own spend limit — you do not need this, and you should keep what you have.
-          Stipend earns its place when the vendor count goes up, when a vendor will not sell you a
-          single call, or when you want one budget and one audit trail across all of them.
-        </p>
-      ),
-    },
-    {
-      q: 'How does my agent actually use the API token?',
+      q: 'How do I connect Stipend to my agent?',
       a: (
         <>
           <p>
-            It is not an LLM key and it never touches your model provider. It identifies your agent
-            to the wallet service, and it is the only thing that can ask for a signature. The agent
-            asks the vendor and gets a <span className="mono">402</span>, calls{' '}
-            <span className="mono">/api/agents/&lt;id&gt;/authorize</span> with the token so the
-            payment is checked against your caps, then retries with the returned{' '}
-            <span className="mono">x-payment</span> header.
+            Create an allowance, set your caps, and add one MCP server entry to your harness config.
+            It works in any MCP-ready AI agent harness — Claude Code, Cursor, Antigravity, OpenCode,
+            DeepSeek Harness, or your own agent — with nothing to install.
           </p>
           <div className="faq-snippet">
             <pre className="faq-snippet__code">
@@ -110,24 +74,44 @@ export function Faq() {
       ),
     },
     {
-      q: 'So who holds the agent’s private key?',
+      q: 'What stops an agent from burning through my balance in a loop?',
       a: (
         <p>
-          In this demo, the server does, so the flow works in a browser with no extension and the
-          caps cannot be bypassed by editing client code. In production the key lives where your
-          agent runs, and the same token gates a policy program or a signing service. The
-          enforcement point moves; the guarantee does not.
+          Every call is checked against your per-call cap, rolling 24-hour daily budget, and allowed
+          tools list before a cent moves. Identical retries reuse the first result at $0 so a
+          dropped connection never double-charges you, and you can hit Pause anytime in the console
+          to freeze spending immediately.
         </p>
       ),
     },
     {
-      q: 'What stops it from overspending?',
+      q: 'Do I need to know crypto or manage a Solana wallet?',
       a: (
         <p>
-          Three checks run between the price quote and the signature: the per-call cap, the rolling
-          24-hour budget, and the payee allowlist. If any of them says no, no transaction is built.
-          The ledger records the refusal with the reason, so you can see what was stopped, not just
-          what was spent.
+          No. Solana is just the settlement layer under the hood — it is what makes a 2-cent tool
+          call possible without a 30-cent credit card fee. Today Stipend is live on Solana devnet
+          with free test funds, and mainnet with USDC is coming soon.
+        </p>
+      ),
+    },
+    {
+      q: 'How is this different from putting separate tool API keys in .env?',
+      a: (
+        <p>
+          Separate keys mean separate signups, separate billing dashboards, expiring monthly
+          credits, and no shared spending limit. With Stipend, one prepaid balance covers every tool
+          your agent uses, and every settled or blocked call lands in one live receipt ledger.
+        </p>
+      ),
+    },
+    {
+      q: 'When would I not need Stipend?',
+      a: (
+        <p>
+          If your agent only ever calls one tool whose free tier or built-in spend limit already
+          works for you, keep what you have. Stipend pays off the moment your agent chains multiple
+          paid tools, or when you want one hard budget and one audit trail across everything it
+          calls.
         </p>
       ),
     },
@@ -140,7 +124,7 @@ export function Faq() {
           Questions, answered plainly
         </h2>
         <p className="faq-lede">
-          Including the one everybody asks: what do I actually paste into my agent?
+          Everything you need to know before connecting your first agent.
         </p>
 
         <div className="faq-list">
