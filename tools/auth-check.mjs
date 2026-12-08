@@ -1,8 +1,8 @@
 /**
- * Verifies the Privy + agent-token authentication boundaries:
- * - Unauthenticated requests to /api/state and /api/agents are rejected with 401
- *   when Privy is configured.
- * - No endpoint ever leaks another user's agent or a legacy viewToken.
+ * Verifies the Privy + live demo authentication boundaries:
+ * - Unauthenticated /api/state opens the public live demo agent ONLY (never personal agents).
+ * - Unauthenticated /api/agents returns 401 when Privy is configured.
+ * - /api/health remains publicly reachable.
  *
  * Run against a local server:
  *   node tools/auth-check.mjs
@@ -54,13 +54,12 @@ function get(path, headers = {}) {
 
 try {
   const unauthState = await get('/api/state');
-  check('unauthenticated /api/state returns 401 when Privy is configured', unauthState.status === 401, `status ${unauthState.status}`);
+  const agents = unauthState.json?.agents ?? [];
+  check('unauthenticated /api/state serves the live demo (200)', unauthState.status === 200, `status ${unauthState.status}`);
+  check('unauthenticated /api/state returns demo agent only', agents.length > 0 && agents.every((a) => a.demo === true), agents.map((a) => a.name).join(','));
 
   const unauthAgents = await get('/api/agents');
   check('unauthenticated /api/agents returns 401 when Privy is configured', unauthAgents.status === 401, `status ${unauthAgents.status}`);
-
-  const badBearer = await get('/api/state', { authorization: 'Bearer invalid.jwt.token' });
-  check('invalid Privy bearer token is rejected with 401', badBearer.status === 401, `status ${badBearer.status}`);
 
   const health = await get('/api/health');
   check('/api/health remains publicly reachable', health.status === 200, `status ${health.status}`);
@@ -74,4 +73,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.log(`  - ${failure}`);
   process.exit(1);
 }
-console.log('\nPASS: Privy auth boundaries hold on /api/state and /api/agents');
+console.log('\nPASS: live demo is open without sign-in and personal agents stay protected');

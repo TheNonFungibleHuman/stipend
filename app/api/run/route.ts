@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listRuns, startRun } from '@/lib/agent';
 import { canMutate } from '@/lib/agents';
-import { privyConfigured, verifyPrivyRequest } from '@/lib/privy';
 
 export const dynamic = 'force-dynamic';
 // The pipeline settles three payments and makes two model calls in one request.
@@ -33,13 +32,9 @@ export async function POST(request: Request) {
   }
 
   const fixture = process.env.STIPEND_FIXTURE === '1';
-  if (!fixture) {
-    if (parsed.data.agentId) {
-      if (!(await canMutate(request, parsed.data.agentId))) {
-        return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
-      }
-    } else if (privyConfigured() && !(await verifyPrivyRequest(request))) {
-      return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+  if (!fixture && parsed.data.agentId) {
+    if (!(await canMutate(request, parsed.data.agentId))) {
+      return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
     }
   }
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Compass, House, Play, PlugsConnected, Plus, Receipt, SignOut, SlidersHorizontal } from '@phosphor-icons/react';
+import { Compass, House, Play, PlugsConnected, Plus, Receipt, SignIn, SignOut, SlidersHorizontal } from '@phosphor-icons/react';
 import { ConsoleTour, type TourStep } from './ConsoleTour';
 import { AgentPanel } from './AgentPanel';
 import { BrandMark } from './BrandMark';
@@ -92,20 +92,7 @@ export default function Console({
   const pendingRefresh = useRef(false);
   const activeId = useRef<string | undefined>(initialAgentId);
   const lastCheck = useRef<{ price: number; ref: string; at: string } | null>(null);
-  const promptedLogin = useRef(false);
   activeId.current = agentId;
-
-  // Automatically pop the Privy sign-in/sign-up modal when an unauthenticated visitor lands on /app.
-  useEffect(() => {
-    if (!auth.enabled || !auth.ready) return;
-    if (!auth.authenticated && !promptedLogin.current) {
-      promptedLogin.current = true;
-      auth.login();
-    }
-    if (auth.authenticated) {
-      promptedLogin.current = false;
-    }
-  }, [auth]);
 
   useEffect(() => {
     if (!data) return;
@@ -138,7 +125,7 @@ export default function Console({
 
   const loadState = useCallback(
     async (refresh = false) => {
-      if (auth.enabled && (!auth.ready || !auth.authenticated)) return;
+      if (auth.enabled && !auth.ready) return;
       if (inFlight.current) {
         if (refresh) pendingRefresh.current = true;
         return;
@@ -190,8 +177,8 @@ export default function Console({
   );
 
   useEffect(() => {
-    if (auth.enabled && (!auth.ready || !auth.authenticated)) return;
-    void loadState();
+    if (auth.enabled && !auth.ready) return;
+    void loadState(true);
     const timer = setInterval(() => void loadState(), 6000);
     return () => clearInterval(timer);
   }, [auth.enabled, auth.ready, auth.authenticated, loadState]);
@@ -222,7 +209,6 @@ export default function Console({
       setRun(null);
       setAgentId(undefined);
       activeId.current = undefined;
-      promptedLogin.current = true;
     } finally {
       setSigningOut(false);
     }
@@ -463,64 +449,6 @@ export default function Console({
     lastCheck.current = null;
     void loadState(true);
   };
-
-  // Sign-in gate when Privy is active and user is not yet signed in.
-  if (auth.enabled && (!auth.ready || !auth.authenticated)) {
-    return (
-      <div className="cx-shell">
-        <header className="cx-topbar">
-          <div className="cx-topbar-inner">
-            <Link className="cx-brand" href="/" aria-label="Stipend home">
-              <BrandMark size={22} />
-              <span className="cx-brand-name">Stipend</span>
-            </Link>
-            <div className="cx-topbar-right">
-              <span className="cx-network">
-                <span className="cx-network-dot" aria-hidden="true" />
-                devnet
-              </span>
-              <ThemeToggle className="theme-toggle--surface" />
-              <Link className="cx-top-link" href="/">
-                Back to home
-              </Link>
-            </div>
-          </div>
-        </header>
-        <main className="cx-boot cx-auth-gate">
-          {!auth.ready ? (
-            <span className="cx-boot-status">
-              <span className="cx-boot-pulse" aria-hidden="true" />
-              Checking your session
-            </span>
-          ) : (
-            <div className="cx-auth-card">
-              <div className="cx-auth-eyebrow">
-                <BrandMark size={16} />
-                <span>Stipend Console</span>
-              </div>
-              <h1 className="cx-auth-title">Sign in to your console</h1>
-              <p className="cx-auth-sub">
-                Every agent allowance, spending cap, and receipt is tied to your account. Sign in or
-                create an account to view your agents.
-              </p>
-              <div className="cx-actions cx-auth-actions">
-                <button
-                  type="button"
-                  className="cx-btn cx-btn--primary"
-                  onClick={() => auth.login()}
-                >
-                  Sign in / Sign up
-                </button>
-                <Link className="cx-btn cx-btn--ghost" href="/">
-                  Back to home
-                </Link>
-              </div>
-            </div>
-          )}
-        </main>
-      </div>
-    );
-  }
 
   if (!data) {
     return (
@@ -769,22 +697,35 @@ export default function Console({
             <span>Take a tour</span>
           </button>
 
-          {auth.enabled && auth.authenticated && (
+          {auth.enabled && (
             <div className="cx-sidebar-account">
-              {accountLabel && (
-                <span className="cx-sidebar-user" title={accountLabel}>
-                  {accountLabel}
-                </span>
+              {auth.authenticated ? (
+                <>
+                  {accountLabel && (
+                    <span className="cx-sidebar-user" title={accountLabel}>
+                      {accountLabel}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="cx-sidebar-action cx-sidebar-signout"
+                    onClick={() => void handleSignOut()}
+                    disabled={signingOut}
+                  >
+                    <SignOut size={15} weight="regular" aria-hidden="true" />
+                    <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="cx-sidebar-action cx-sidebar-signout"
+                  onClick={() => auth.login()}
+                >
+                  <SignIn size={15} weight="regular" aria-hidden="true" />
+                  <span>Sign in / Sign up</span>
+                </button>
               )}
-              <button
-                type="button"
-                className="cx-sidebar-action cx-sidebar-signout"
-                onClick={() => void handleSignOut()}
-                disabled={signingOut}
-              >
-                <SignOut size={15} weight="regular" aria-hidden="true" />
-                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
-              </button>
             </div>
           )}
 
@@ -825,17 +766,29 @@ export default function Console({
             <Link className="cx-top-link cx-top-link--icon" href="/start" aria-label="New agent">
               <Plus size={15} weight="regular" />
             </Link>
-            {auth.enabled && auth.authenticated && (
-              <button
-                type="button"
-                className="cx-top-link cx-top-link--icon"
-                onClick={() => void handleSignOut()}
-                disabled={signingOut}
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <SignOut size={15} weight="regular" />
-              </button>
+            {auth.enabled && (
+              auth.authenticated ? (
+                <button
+                  type="button"
+                  className="cx-top-link cx-top-link--icon"
+                  onClick={() => void handleSignOut()}
+                  disabled={signingOut}
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <SignOut size={15} weight="regular" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cx-top-link cx-top-link--icon"
+                  onClick={() => auth.login()}
+                  aria-label="Sign in / Sign up"
+                  title="Sign in / Sign up"
+                >
+                  <SignIn size={15} weight="regular" />
+                </button>
+              )
             )}
           </div>
         </div>
