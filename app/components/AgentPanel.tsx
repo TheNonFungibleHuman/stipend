@@ -10,9 +10,8 @@ interface Props {
   agent: PublicAgent;
   snapshot?: ChainSnapshot;
   baseUrl: string;
-  onFund?: () => void;
-  funding?: boolean;
   onAllowlist?: (allowlist: string[]) => void;
+  onDelete?: () => Promise<void> | void;
 }
 
 /** A copy control that can also carry a visible label, for the code header bar. */
@@ -52,11 +51,12 @@ export function AgentPanel({
   agent,
   snapshot,
   baseUrl,
-  onFund,
-  funding,
   onAllowlist,
+  onDelete,
 }: Props) {
   const [revealed, setRevealed] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [payee, setPayee] = useState('');
   const [tab, setTab] = useState<'prompt' | 'config' | 'http'>('prompt');
   const tabRefs = useRef<Partial<Record<'prompt' | 'config' | 'http', HTMLButtonElement | null>>>({});
@@ -233,23 +233,49 @@ const { output, receipt } = await paid.json();`;
             </div>
           </dl>
 
-          {onFund && (
-            <div className="cx-stack">
-              <div className="cx-actions cx-actions--compact">
+          <p className="cx-note">
+            Every new agent starts with a one-time $25.00 devnet allowance. Mainnet top-ups via USDC
+            on Solana or card are coming soon.
+          </p>
+
+          {!agent.demo && onDelete && (
+            <div className="cx-actions cx-actions--compact" style={{ marginTop: 12 }}>
+              {confirmDelete ? (
+                <>
+                  <button
+                    type="button"
+                    className="cx-btn cx-btn--primary cx-btn--small"
+                    disabled={deleting}
+                    onClick={async () => {
+                      setDeleting(true);
+                      try {
+                        await onDelete();
+                      } finally {
+                        setDeleting(false);
+                        setConfirmDelete(false);
+                      }
+                    }}
+                  >
+                    {deleting ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                  <button
+                    type="button"
+                    className="cx-btn cx-btn--ghost cx-btn--small"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  className="cx-btn cx-btn--primary cx-btn--small"
-                  onClick={onFund}
-                  disabled={funding}
+                  className="cx-btn cx-btn--ghost cx-btn--small"
+                  onClick={() => setConfirmDelete(true)}
                 >
-                  {funding ? 'Adding…' : 'Fund 25 dUSD'}
+                  Delete agent
                 </button>
-              </div>
-              <p className="cx-note">
-                Mints demo stablecoin from the treasury into this agent&apos;s wallet. It lands in
-                the ledger as a <span className="cx-mono">funded</span> row, so the balance never
-                changes without a record.
-              </p>
+              )}
             </div>
           )}
         </div>

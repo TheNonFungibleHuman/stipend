@@ -3011,29 +3011,48 @@
 
 .cx-auth-card {
   width: 100%;
-  max-width: 440px;
-  padding: 28px;
+  max-width: 420px;
+  padding: 32px;
   border-radius: 14px;
   background: var(--cx-surface);
   box-shadow: var(--cx-card-shadow);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  text-align: left;
+}
+
+.cx-auth-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--cx-ink-muted);
+  margin-bottom: 4px;
 }
 
 .cx-auth-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--cx-ink);
 }
 
 .cx-auth-sub {
   margin: 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--cx-ink-muted);
+}
+
+.cx-auth-actions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .cx-sidebar-account {

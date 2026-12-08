@@ -434,6 +434,27 @@ export default function Console({
     }
   };
 
+  const deleteActiveAgent = async () => {
+    if (!active || active.demo) return;
+    setActionError(null);
+    try {
+      const headers = await authHeaders();
+      const response = await fetch(`/api/agents/${active.id}`, {
+        method: 'DELETE',
+        headers,
+      });
+      if (!response.ok) {
+        const json = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error ?? `could not delete agent (${response.status})`);
+      }
+      setAgentId(undefined);
+      activeId.current = undefined;
+      await loadState(true);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'could not delete agent');
+    }
+  };
+
   const switchAgent = (id: string) => {
     setAgentId(id);
     activeId.current = id;
@@ -473,12 +494,16 @@ export default function Console({
             </span>
           ) : (
             <div className="cx-auth-card">
+              <div className="cx-auth-eyebrow">
+                <BrandMark size={16} />
+                <span>Stipend Console</span>
+              </div>
               <h1 className="cx-auth-title">Sign in to your console</h1>
               <p className="cx-auth-sub">
                 Every agent allowance, spending cap, and receipt is tied to your account. Sign in or
-                create an account to view your existing agents or add a new one.
+                create an account to view your agents.
               </p>
-              <div className="cx-actions">
+              <div className="cx-actions cx-auth-actions">
                 <button
                   type="button"
                   className="cx-btn cx-btn--primary"
@@ -618,7 +643,7 @@ export default function Console({
       id: 'pause',
       target: '[data-tour="pause-control"]',
       title: 'Instant kill switch',
-      body: 'Freeze spending in one click anytime, or top up demo funds without touching your main wallet.',
+      body: 'Freeze spending in one click anytime without touching your caps or ledger history.',
       onEnter: () => setSection('overview'),
     },
     {
@@ -876,6 +901,22 @@ export default function Console({
             </div>
           )}
 
+          {walletBalance < 1_000_000 && (
+            <div className="cx-banner" role="status">
+              <span className="cx-banner-text">
+                Devnet balance is below $1.00 ({usd(walletBalance)} remaining).
+              </span>
+              <button
+                type="button"
+                className="cx-btn cx-btn--ghost cx-btn--small"
+                onClick={() => void fundAgent()}
+                disabled={busy !== null}
+              >
+                Refill devnet allowance
+              </button>
+            </div>
+          )}
+
           {/* 1. OVERVIEW */}
           {section === 'overview' && (
             <div className="cx-view-stack">
@@ -898,16 +939,7 @@ export default function Console({
                   >
                     {paused ? 'Resume spending' : 'Pause spending'}
                   </button>
-                  {isDemo && (
-                    <button
-                      type="button"
-                      className="cx-btn cx-btn--ghost"
-                      onClick={() => void fundAgent()}
-                      disabled={busy !== null}
-                    >
-                      Fund 25 dUSD
-                    </button>
-                  )}
+
                 </div>
                 <div className="cx-quick-bar__right">
                   <button
@@ -976,8 +1008,6 @@ export default function Console({
                   agent={active}
                   baseUrl={baseUrl}
                   balanceRaw={walletBalance}
-                  onFund={() => void fundAgent()}
-                  funding={busy !== null}
                 />
               )}
 
@@ -1122,9 +1152,8 @@ export default function Console({
                 agent={active}
                 snapshot={snapshot}
                 baseUrl={baseUrl}
-                onFund={() => void fundAgent()}
                 onAllowlist={(list) => void applyAllowlist(list)}
-                funding={busy !== null}
+                onDelete={!active.demo ? deleteActiveAgent : undefined}
               />
             </div>
           )}

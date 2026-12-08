@@ -7,7 +7,7 @@ import {
   mintTo,
 } from '@solana/spl-token';
 import { Keypair, PublicKey, sendAndConfirmTransaction, Transaction } from '@solana/web3.js';
-import { addressOf, ensureDemoAgent, getAgent, pickAgent, publicKeyOf, type AgentRecord } from './agents';
+import { addressOf, ensureDemoAgent, getAgent, pickAgent, publicKeyOf, type AgentRecord, markInitialFunded } from './agents';
 import {
   AGENT_TOKEN_GRANT,
   ALL_SERVICES,
@@ -165,23 +165,26 @@ export async function provisionAgent(record: AgentRecord, mintAddress: PublicKey
   // runway every time devnet answered slowly.
   if (balance === null) return 0;
 
-  if (balance < AGENT_TOKEN_GRANT / 2) {
-    const amount = AGENT_TOKEN_GRANT - balance;
-    await fundAgent(mintAddress, owner, amount);
-    // Money entering the account belongs in the same record as money leaving it.
+  // One-time starter grant on brand-new wallets only. Never top up again on login or reload.
+  if (balance === 0 && !record.initialFunded) {
+    await fundAgent(mintAddress, owner, AGENT_TOKEN_GRANT);
+    await markInitialFunded(record.id);
     await appendLedger({
       id: `fund-${record.id}-${Date.now()}`,
       runId: 'funding',
       agentId: record.id,
       at: new Date().toISOString(),
       serviceId: 'treasury',
-      serviceName: 'Treasury top-up',
-      price: amount,
+      serviceName: 'Starter allowance',
+      price: AGENT_TOKEN_GRANT,
       decision: 'funded',
-      reason: 'runway refill',
+      reason: 'one-time devnet starter grant',
       agentBalanceAfter: AGENT_TOKEN_GRANT,
     });
     return AGENT_TOKEN_GRANT;
+  }
+  if (balance > 0 && !record.initialFunded) {
+    await markInitialFunded(record.id);
   }
   return balance;
 }

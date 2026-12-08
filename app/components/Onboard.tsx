@@ -60,7 +60,6 @@ export function Onboard() {
   const [dailyValid, setDailyValid] = useState(true);
   const capsValid = perCallValid && dailyValid;
   const [error, setError] = useState<string | null>(null);
-  const [funded, setFunded] = useState<number | null>(null);
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
   useEffect(() => {
@@ -130,38 +129,6 @@ export function Onboard() {
       setStep(3);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'could not create the agent');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const fund = async () => {
-    if (!agent) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const headers: Record<string, string> = {};
-      if (auth.enabled && auth.authenticated) {
-        const accessToken = await auth.getAccessToken();
-        if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-      }
-      const response = await fetch(`/api/agents/${agent.id}/fund`, {
-        method: 'POST',
-        headers,
-      });
-      const json = (await response.json()) as { tokensRaw?: number; error?: string };
-      if (json.error || json.tokensRaw === undefined) {
-        throw new Error(json.error ?? 'devnet rejected the top-up');
-      }
-      setFunded(json.tokensRaw);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'devnet rejected the top-up';
-      const treasuryProblem = /sol|lamport|balance|fund|insufficient|airdrop/i.test(message);
-      setError(
-        treasuryProblem
-          ? `${message} — the treasury needs devnet SOL before it can move anything.`
-          : message,
-      );
     } finally {
       setBusy(false);
     }
@@ -354,8 +321,9 @@ export function Onboard() {
             <span className="cx-panel-note">Wallet</span>
           </div>
           <p className="cx-onboard-lede">
-            <strong>{agent.name}</strong> has its own keypair and token account. Fund it, then hand
-            it the token — it can start buying immediately.
+            <strong>{agent.name}</strong> has its own Solana wallet pre-loaded with a one-time
+            <strong> {usd(agent.tokensRaw ?? 25_000_000)}</strong> devnet starter allowance. Hand
+            it the token and it can start buying immediately.
           </p>
 
           <div className="cx-issued">
@@ -381,9 +349,6 @@ export function Onboard() {
           </div>
 
           <div className="cx-actions">
-            <button type="button" className="cx-btn cx-btn--ghost" onClick={() => void fund()} disabled={busy}>
-              {funded !== null ? `Funded — ${usd(funded)}` : busy ? 'Funding…' : 'Fund 25 dUSD'}
-            </button>
             <button
               type="button"
               className="cx-btn cx-btn--primary"
