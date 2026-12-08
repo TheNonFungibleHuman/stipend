@@ -9,11 +9,17 @@ interface Props {
   /** Value in base units (6 decimals). */
   value: number;
   onChange: (value: number) => void;
+  /** Reports whether the current draft can be submitted. */
+  onValidChange?: (valid: boolean) => void;
   quick?: number[];
   hint?: string;
   disabled?: boolean;
   /** Base-unit ceiling; the field refuses to go above it. */
   max?: number;
+  /** Smallest accepted amount in whole dollars. Defaults to $0.01. */
+  minDollars?: number;
+  /** Message shown beneath the field when the amount is invalid. */
+  errorText?: string;
 }
 
 /**
@@ -26,79 +32,113 @@ export function AmountInput({
   label,
   value,
   onChange,
+  onValidChange,
   quick = [100_000, 500_000, 1_000_000, 5_000_000],
   hint,
   disabled,
   max = 1_000_000_000_000,
+  minDollars = 0.01,
+  errorText,
 }: Props) {
   const [draft, setDraft] = useState((value / 1_000_000).toFixed(2));
   const [bad, setBad] = useState(false);
 
+  const format = (base: number) =>
+    (base / 1_000_000).toFixed(base > 0 && base < 10_000 ? 3 : 2);
+
+  /** Parses a draft into base units, or null when it is not submit-ready. */
+  const parse = (raw: string): number | null => {
+    const dollars = Number(raw);
+    if (!Number.isFinite(dollars) || dollars < minDollars) return null;
+    const base = Math.round(dollars * 1_000_000);
+    if (base > max) return null;
+    return base;
+  };
+
   useEffect(() => {
-    setDraft((value / 1_000_000).toFixed(2));
+    setDraft(format(value));
     setBad(false);
+    // The committed prop is always valid; a value change clears an old error.
+    onValidChange?.(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   const commit = (raw: string) => {
-    const dollars = Number(raw);
-    if (!Number.isFinite(dollars) || dollars <= 0) {
+    const base = parse(raw);
+    if (base === null) {
       setBad(true);
-      return;
-    }
-    const base = Math.round(dollars * 1_000_000);
-    if (base > max) {
-      setBad(true);
+      onValidChange?.(false);
       return;
     }
     setBad(false);
+    onValidChange?.(true);
     onChange(base);
+    // Reformat even when the parsed value is unchanged, so "1" becomes "1.00".
+    setDraft(format(base));
   };
 
   return (
-    <div className="amount">
-      <div className="amount__row">
-        <label className="amount__label" htmlFor={id}>
+    <div className="cx-amount">
+      <div className="cx-amount-row">
+        <label className="cx-amount-label" htmlFor={id}>
           {label}
         </label>
-        <output className="amount__value">{usd(value)}</output>
+        <output className="cx-amount-value">{usd(value)}</output>
       </div>
 
-      <div className="amount__field">
-        <span className="amount__currency mono">$</span>
+      <div className="cx-amount-field">
+        <span className="cx-amount-currency" aria-hidden="true">
+          $
+        </span>
         <input
           id={id}
-          className={`amount__input${bad ? ' is-bad' : ''}`}
+          className="cx-amount-input"
           type="number"
-          min="0.001"
+          min={String(minDollars)}
           step="0.01"
           inputMode="decimal"
           value={draft}
           disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
+          aria-invalid={bad || undefined}
+          onChange={(event) => {
+            const raw = event.target.value;
+            setDraft(raw);
+            onValidChange?.(parse(raw) !== null);
+          }}
           onBlur={(event) => commit(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit((event.target as HTMLInputElement).value);
           }}
         />
-        <span className="amount__suffix mono">USD / {label.includes('call') ? 'call' : 'day'}</span>
+        <span className="cx-amount-suffix">USD / {label.includes('call') ? 'call' : 'day'}</span>
       </div>
 
-      <div className="amount__quick">
+      <div className="cx-amount-quick">
         {quick.map((preset) => (
           <button
             key={preset}
             type="button"
-            className={`switch${preset === value ? ' switch--armed' : ''}`}
+            className="cx-preset"
+            data-active={preset === value ? 'true' : undefined}
             disabled={disabled}
-            onClick={() => onChange(preset)}
+            onClick={() => {
+              setBad(false);
+              onValidChange?.(true);
+              onChange(preset);
+            }}
           >
             {usd(preset).replace('.00', '')}
           </button>
         ))}
       </div>
 
-      {bad && <p className="amount__error">Enter an amount in dollars, above zero.</p>}
-      {hint && !bad && <p className="amount__hint">{hint}</p>}
+      {bad ? (
+        <p className="cx-amount-error" role="alert">
+          {errorText ?? `Must be at least $${minDollars.toFixed(2)}.`}
+        </p>
+      ) : (
+        hint && <p className="cx-amount-hint">{hint}</p>
+      )}
     </div>
   );
 }

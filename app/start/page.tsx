@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { BrandMark } from '../components/BrandMark';
 import { Onboard } from '../components/Onboard';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export const metadata = {
   title: 'Create an agent — Stipend',
@@ -7,21 +9,29 @@ export const metadata = {
 
 export default function StartPage() {
   return (
-    <main className="cabinet">
-      <header className="plate">
-        <Link className="plate__brand" href="/">
-          <span className="plate__serial">S-402</span>
-          <span className="plate__name">Stipend</span>
-        </Link>
-        <div className="plate__right">
-          <span className="lamp lamp--live">devnet</span>
-          <Link className="plate__meta plate__link" href="/app">
-            skip — use the demo agent →
+    <div className="cx-shell">
+      <header className="cx-topbar">
+        <div className="cx-topbar-inner">
+          <Link className="cx-brand" href="/" aria-label="Stipend home">
+            <BrandMark size={22} />
+            <span className="cx-brand-name">Stipend</span>
           </Link>
+          <div className="cx-topbar-right">
+            <span className="cx-network">
+              <span className="cx-network-dot" aria-hidden="true" />
+              devnet
+            </span>
+            <ThemeToggle className="theme-toggle--surface" />
+            <Link className="cx-top-link" href="/app">
+              Open demo console →
+            </Link>
+          </div>
         </div>
       </header>
 
-      <Onboard />
-    </main>
+      <main className="cx-main">
+        <Onboard />
+      </main>
+    </div>
   );
 }

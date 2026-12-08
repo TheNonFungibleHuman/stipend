@@ -1,77 +1,91 @@
-const PURCHASES = [
+type Line = {
+  title: string;
+  normally: string;
+  price: string;
+  status: string;
+  bypass?: boolean;
+};
+
+const LINES: Line[] = [
   {
-    what: 'Live search for what people said this week',
+    title: 'Live search for this week’s chatter',
+    normally: 'Normally: account + monthly plan',
     price: '$0.02',
-    normally: 'an account, a key on file, and a monthly plan',
-    ours: true,
+    status: 'SETTLED · 0.1s',
   },
   {
-    what: 'One rendered page from a JS-heavy pricing site',
+    title: 'One rendered page from a JS pricing site',
+    normally: 'Normally: headless browser seat minimum',
     price: '$0.03',
-    normally: 'a headless-browser subscription with a seat minimum',
-    ours: true,
+    status: 'SETTLED · 0.1s',
   },
   {
-    what: 'A vision pass over a competitor’s PDF price sheet',
+    title: 'Vision pass over a competitor’s PDF sheet',
+    normally: 'Normally: per-seat plan with floor',
     price: '$0.05',
-    normally: 'a per-seat plan, usually with a floor',
-    ours: true,
+    status: 'SETTLED · 0.1s',
   },
   {
-    what: 'The memo itself, written by your own model',
-    price: 'your provider',
-    normally: 'billed to you exactly as it is today — Stipend does not touch it',
-    ours: false,
+    title: 'The memo written by your own model',
+    normally: 'Billed by DeepSeek / OpenAI / Anthropic as usual',
+    price: 'Untouched',
+    status: 'BYPASS',
+    bypass: true,
   },
 ];
 
 /**
- * The question this answers: what is the agent actually buying? Not one big API
- * — four small ones, each from a different vendor, none of which will sell you a
- * single call.
+ * Section 4. The question this answers: what is the agent actually buying? Not
+ * one big API — four small things from four vendors, three of which will not
+ * sell a single call. The fourth is the model invoice, and Stipend leaves it be.
  */
 export function Scenario() {
   return (
-    <section className="scenario">
-      <div className="scenario__head">
-        <h2 className="scenario__title">A real task, bought piece by piece</h2>
-        <p className="scenario__lede">
-          Your agent is asked to write a launch memo. It does not need one big API. It needs four
-          small things from four different vendors — and three of them would normally require an
-          account, a card on file, and a plan you cannot cancel per call.
-        </p>
-      </div>
+    <section className="scenario-section" aria-label="A real task, bought piece by piece">
+      <div className="container scenario-grid">
+        <div className="scenario-thesis">
+          <h2 className="heading-1">A launch memo, bought piece by piece</h2>
+          <p className="scenario-lede">
+            Your agent is asked to write a launch memo. It does not need one big API. It needs four
+            small things from four different vendors — and three of them would normally want an
+            account, a card on file and a plan you cannot cancel per call.
+          </p>
 
-      <ol className="scenario__list">
-        {PURCHASES.map((purchase, index) => (
-          <li className="scenario__row" key={purchase.what}>
-            <span className="scenario__n">{String(index + 1).padStart(2, '0')}</span>
-            <span className="scenario__body">
-              <span className="scenario__what">{purchase.what}</span>
-              <span className="scenario__normally">
-                {purchase.ours ? 'normally ' : ''}
-                {purchase.normally}
-              </span>
-            </span>
-            <span className={`scenario__price${purchase.ours ? '' : ' scenario__price--yours'}`}>
-              {purchase.price}
-            </span>
-          </li>
-        ))}
-      </ol>
+          <div className="scenario-callout">
+            <p className="scenario-callout__title">Your model invoice is untouched.</p>
+            <p className="scenario-callout__body">
+              DeepSeek, OpenAI and Anthropic already bill per token, and already let you cap usage.
+              Stipend is not trying to sit between you and them. It sits below: it pays the vendors
+              that will not sell a single call, and it keeps one budget across all of them.
+            </p>
+          </div>
+        </div>
 
-      <div className="scenario__notes">
-        <p className="scenario__note">
-          <strong>Stipend covers 1–3.</strong> Those vendors get paid in a tenth of a second and
-          never need to know who your agent is. That is the part cards cannot do: at two-cent
-          tickets, the $0.30 interchange fee is larger than the sale.
-        </p>
-        <p className="scenario__note">
-          <strong>Your model invoice is untouched.</strong> DeepSeek, OpenAI and Anthropic already
-          bill you per call and already let you set a usage limit, so Stipend is not trying to sit
-          between you and them. It sits below them: the vendors that will not sell you a single
-          call, and the one budget you want across all of them.
-        </p>
+        <div className="receipt-ledger">
+          <div className="receipt-head">
+            <span className="receipt-head__title">Launch memo</span>
+            <span className="receipt-head__meta">Three purchases, one bypass</span>
+          </div>
+          <ol className="receipt-rows" aria-label="Launch memo receipt">
+            {LINES.map((line, index) => (
+              <li className="receipt-row" key={line.title}>
+                <span className="receipt-index tabular">{String(index + 1).padStart(2, '0')}</span>
+                <span className="receipt-body">
+                  <span className="receipt-title">{line.title}</span>
+                  <span className="receipt-normally">{line.normally}</span>
+                </span>
+                <span
+                  className={`receipt-price tabular${line.bypass ? ' receipt-price--bypass' : ''}`}
+                >
+                  {line.price}
+                </span>
+                <span className={`receipt-status${line.bypass ? ' is-bypass' : ''}`}>
+                  {line.status}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

@@ -17,13 +17,18 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 0 ? Math.round((sorted[mid - 1] + sorted[mid]) / 2) : sorted[mid];
 }
 
-/** The numbers an operator checks first. No prose, one line per fact. */
+/** The four numbers an operator checks first, in one scan. */
 export function StatusStrip({ spentToday, policy, agentTokens, ledger }: Props) {
   const settled = ledger.filter((entry) => entry.decision === 'settled');
   const refused = ledger.filter((entry) => entry.decision === 'refused');
   const errors = ledger.filter((entry) => entry.decision === 'error');
-  const remaining = Math.max(0, (policy?.dailyCap ?? 0) - spentToday);
-  const callsLeft = policy?.perCallCap ? Math.floor(remaining / policy.perCallCap) : 0;
+  const dailyCap = policy?.dailyCap ?? 0;
+  const perCallCap = policy?.perCallCap ?? 0;
+  const paused = perCallCap > 0 && perCallCap <= 1_000;
+  const remaining = Math.max(0, dailyCap - spentToday);
+  const callsLeft = perCallCap > 0 ? Math.floor(remaining / perCallCap) : 0;
+  const atLimit = dailyCap > 0 && spentToday >= dailyCap;
+  const usedPercent = dailyCap > 0 ? Math.min(100, (spentToday / dailyCap) * 100) : atLimit ? 100 : 0;
   const medianSettle = median(
     settled
       .slice(0, 60)
@@ -31,26 +36,47 @@ export function StatusStrip({ spentToday, policy, agentTokens, ledger }: Props) 
       .filter((value): value is number => typeof value === 'number'),
   );
 
-  const metrics: Array<{ k: string; v: string; tone?: 'ok' | 'warn' | 'stop'; sub?: string }> = [
-    { k: 'Spent today', v: usd(spentToday), sub: `of ${usd(policy?.dailyCap ?? 0)}` },
-    { k: 'Budget left', v: usd(remaining), sub: `${callsLeft} calls at cap` },
-    { k: 'Agent balance', v: usd(agentTokens), tone: agentTokens < 1_000_000 ? 'warn' : undefined },
-    { k: 'Paid calls', v: String(settled.length), tone: 'ok', sub: `${refused.length} refused` },
-    { k: 'Settle time', v: medianSettle === null ? '—' : `${medianSettle}ms`, sub: 'median, last 60' },
-    { k: 'Errors', v: String(errors.length), tone: errors.length > 0 ? 'stop' : undefined },
-  ];
-
   return (
-    <section className="status" aria-label="Agent status">
-      {metrics.map((metric) => (
-        <div className="status__cell" key={metric.k}>
-          <span className="status__k">{metric.k}</span>
-          <span className={`status__v${metric.tone ? ` status__v--${metric.tone}` : ''}`}>
-            {metric.v}
-          </span>
-          {metric.sub && <span className="status__sub">{metric.sub}</span>}
-        </div>
-      ))}
+    <section className="cx-status" aria-label="Agent status">
+      <div className="cx-kpi" data-limit={atLimit ? 'true' : undefined}>
+        <span className="cx-kpi-label">Spent today</span>
+        <span className="cx-kpi-value">
+          {usd(spentToday)}
+          <small>of {usd(dailyCap)}</small>
+        </span>
+        <span
+          className="cx-kpi-track"
+          role="img"
+          aria-label={`${Math.round(usedPercent)} percent of the daily budget spent`}
+        >
+          <span className="cx-kpi-fill" style={{ width: `${usedPercent}%` }} />
+        </span>
+      </div>
+
+      <div className="cx-kpi">
+        <span className="cx-kpi-label">Budget left</span>
+        <span className="cx-kpi-value">{usd(remaining)}</span>
+        <span className="cx-kpi-sub">
+          {paused ? 'Spending paused · $0.001 cap' : `${callsLeft} calls at cap`}
+        </span>
+      </div>
+
+      <div className="cx-kpi" data-warn={agentTokens < 1_000_000 ? 'true' : undefined}>
+        <span className="cx-kpi-label">Wallet balance</span>
+        <span className="cx-kpi-value">{usd(agentTokens)}</span>
+        <span className="cx-kpi-sub">devnet dUSD</span>
+      </div>
+
+      <div className="cx-kpi">
+        <span className="cx-kpi-label">Paid calls · settle</span>
+        <span className="cx-kpi-value">
+          {settled.length}
+          <small>· {medianSettle === null ? '—' : `${medianSettle} ms`}</small>
+        </span>
+        <span className="cx-kpi-sub">
+          {errors.length} errors · {refused.length} refused
+        </span>
+      </div>
     </section>
   );
 }

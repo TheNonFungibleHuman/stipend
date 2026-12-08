@@ -1,6 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
+import { Check, Copy } from '@phosphor-icons/react';
+import { BrandMark } from './BrandMark';
+import { ThemeToggle } from './ThemeToggle';
 
 interface Props {
   address: string;
@@ -28,49 +32,74 @@ export function FundingGate({ address, faucetUrl, message, onCheck }: Props) {
   };
 
   return (
-    <main className="cabinet cabinet--gate">
-      <div className="gate">
-        <span className="screw screw--tl" aria-hidden="true" />
-        <span className="screw screw--tr" aria-hidden="true" />
-        <span className="screw screw--bl" aria-hidden="true" />
-        <span className="screw screw--br" aria-hidden="true" />
-
-        <span className="gate__eyebrow">Machine not commissioned</span>
-        <h1 className="gate__title">The fee wallet needs 0.5 SOL to open for business.</h1>
-        <p className="gate__body">
-          {message ?? 'The treasury pays every transaction fee, so the agent only needs stablecoins.'}{' '}
-          The devnet RPC faucet is closed, so this one transfer has to happen in a browser. After it
-          lands, the mint, the wallets and the receipts all build themselves.
-        </p>
-
-        <div className="gate__addr">
-          <code>{address}</code>
-          <button className="switch switch--armed" onClick={() => void copy()}>
-            {copied ? 'Copied' : 'Copy'}
-          </button>
+    <div className="cx-shell">
+      <header className="cx-topbar">
+        <div className="cx-topbar-inner">
+          <Link className="cx-brand" href="/" aria-label="Stipend home">
+            <BrandMark size={22} />
+            <span className="cx-brand-name">Stipend</span>
+          </Link>
+          <div className="cx-topbar-right">
+            <span className="cx-network">
+              <span className="cx-network-dot" aria-hidden="true" />
+              devnet
+            </span>
+            <ThemeToggle className="theme-toggle--surface" />
+            <Link className="cx-top-link" href="/">
+              Back to home
+            </Link>
+          </div>
         </div>
+      </header>
 
-        <ol className="gate__steps">
-          <li>
-            Open{' '}
-            <a href={faucetUrl} target="_blank" rel="noreferrer">
-              faucet.solana.com
-            </a>{' '}
-            and sign in with GitHub.
-          </li>
-          <li>Paste the address, keep the network on devnet, request SOL.</li>
-          <li>Come back and press the button below.</li>
-        </ol>
+      <main className="cx-gate">
+        <div className="cx-gate-card">
+          <h1 className="cx-gate-title">The fee wallet needs SOL before the console can open.</h1>
+          <p className="cx-gate-body">
+            {message ?? 'The treasury pays every transaction fee, so the agent only needs stablecoins.'}{' '}
+            The devnet RPC faucet is closed, so this one transfer has to happen in a browser. After
+            it lands, the mint, the wallets and the receipts all build themselves.
+          </p>
 
-        <button className="key key--go" onClick={onCheck}>
-          I&apos;ve sent it — check again
-        </button>
+          <div className="cx-gate-addr">
+            <code>{address}</code>
+            <button type="button" className="cx-btn cx-btn--ghost cx-btn--small" onClick={() => void copy()}>
+              {copied ? (
+                <>
+                  <Check size={14} weight="regular" aria-hidden="true" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy size={14} weight="regular" aria-hidden="true" />
+                  Copy
+                </>
+              )}
+            </button>
+          </div>
 
-        <p className="gate__foot">
-          Everything after this is real: real devnet transactions, real settlement checks, real
-          explorer links.
-        </p>
-      </div>
-    </main>
+          <ol className="cx-gate-steps">
+            <li>
+              Open{' '}
+              <a href={faucetUrl} target="_blank" rel="noreferrer">
+                faucet.solana.com
+              </a>{' '}
+              and sign in with GitHub.
+            </li>
+            <li>Paste the address, keep the network on devnet, request SOL.</li>
+            <li>Come back and press the button below.</li>
+          </ol>
+
+          <button type="button" className="cx-btn cx-btn--primary" onClick={onCheck}>
+            I&apos;ve sent it — check again
+          </button>
+
+          <p className="cx-gate-foot">
+            Everything after this is real: real devnet transactions, real settlement checks, real
+            explorer links.
+          </p>
+        </div>
+      </main>
+    </div>
   );
 }

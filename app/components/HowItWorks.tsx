@@ -1,33 +1,43 @@
+import { ProtocolDiagram } from './ProtocolDiagram';
+
 /**
- * The plain-language layer. The mechanism is unusual, so the page states it in
- * three sentences before anyone has to read a header key.
+ * Section 5. The plain-language layer: the mechanism is unusual, so the page
+ * states it in three sentences before anyone has to read a header key.
  */
 export function HowItWorks() {
   return (
-    <section className="howto" aria-label="How a payment works">
-      <div className="howto__step">
-        <span className="howto__n">Step 01</span>
-        <h2 className="howto__t">The agent asks for data</h2>
-        <p className="howto__d">
-          It calls a paid endpoint and gets back <span className="mono">402 Payment Required</span>{' '}
-          with a price: four cents.
-        </p>
-      </div>
-      <div className="howto__step">
-        <span className="howto__n">Step 02</span>
-        <h2 className="howto__t">The machine checks the budget</h2>
-        <p className="howto__d">
-          Under the per-call cap? Under today&apos;s limit? If either answer is no, nothing is
-          signed and the purchase goes in the coin return.
-        </p>
-      </div>
-      <div className="howto__step">
-        <span className="howto__n">Step 03</span>
-        <h2 className="howto__t">Money moves, then the seller checks</h2>
-        <p className="howto__d">
-          One Solana transfer settles in about a tenth of a second. The seller re-reads the chain before
-          it hands over the data — the receipt is the payment.
-        </p>
+    <section className="how-section" id="how-it-works" aria-label="How a payment works">
+      <div className="container how-inner">
+        <h2 className="heading-2 how-title">
+          How a four-cent purchase settles in a tenth of a second
+        </h2>
+
+        <ProtocolDiagram className="how-diagram" />
+
+        <div className="how-grid">
+          <div className="how-step">
+            <h3 className="how-step__title">Agent hits 402</h3>
+            <p className="how-step__body">
+              It calls a paid endpoint and gets back{' '}
+              <span className="mono">402 Payment Required</span> with a price: four cents.
+            </p>
+          </div>
+          <div className="how-step">
+            <h3 className="how-step__title">Policy checks budget before signing</h3>
+            <p className="how-step__body">
+              Per-call cap, daily budget and payee allowlist are checked between the quote and the
+              signature. A refused call never builds a signature, so there is nothing to leak and
+              nothing to reverse.
+            </p>
+          </div>
+          <div className="how-step">
+            <h3 className="how-step__title">Solana settles and seller verifies chain</h3>
+            <p className="how-step__body">
+              One transfer settles in about 0.1s. The seller reads the balance straight off chain
+              before it returns a byte, so the receipt is the payment.
+            </p>
+          </div>
+        </div>
       </div>
     </section>
   );

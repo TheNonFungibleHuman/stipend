@@ -1,186 +1,197 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import { BrandMark } from './components/BrandMark';
+import { ConsolePreview } from './components/ConsolePreview';
 import { Faq } from './components/Faq';
-import { HeroDial } from './components/HeroDial';
 import { HowItWorks } from './components/HowItWorks';
+import { LandingShell } from './components/LandingShell';
+import { PolicyGate } from './components/PolicyGate';
 import { Proof } from './components/Proof';
-import { Reveal } from './components/Reveal';
 import { Scenario } from './components/Scenario';
+import { SiteNav } from './components/SiteNav';
+import { TaglineReveal } from './components/TaglineReveal';
 
 export const metadata = {
-  title: 'Stipend — give your agent a budget, not your keys',
+  title: 'Stipend — Budget-enforced Solana wallets for AI agents.',
   description:
     'An AI agent with its own wallet and a spending policy enforced before every signature. It buys what it needs one call at a time, and the receipts settle on Solana in about a tenth of a second.',
 };
 
-const CONSOLE_PANELS = [
+const RAILS = [
   {
-    k: 'Status',
-    v: 'Spent today, budget left, balance, paid calls, median settle time, errors.',
+    k: 'Card rails',
+    v: '$0.30 + 2.9%',
+    note: 'Charged on every transaction — a four-cent sale loses twenty-six cents before delivery.',
+    tone: 'refused' as const,
   },
   {
-    k: 'Job',
-    v: 'The goal, the pipeline, and every step as it quotes, signs, settles or refuses.',
+    k: 'Solana settlement',
+    v: '5,000 lamports',
+    note: 'About a tenth of a cent at $190 a SOL — the only reason per-call pricing exists.',
+    tone: 'settled' as const,
   },
   {
-    k: 'Limits',
-    v: 'Per-call cap and daily budget, editable while a run is in flight.',
-  },
-  {
-    k: 'Ledger',
-    v: 'Every payment and refusal with settle time, balance after, and the explorer link.',
+    k: 'What changes',
+    v: 'Per-call buying',
+    note: 'An agent pays two cents for one answer from a vendor that normally demands a card and a monthly plan.',
+    tone: 'neutral' as const,
   },
 ];
 
 export default function Landing() {
   return (
-    <main className="cabinet">
-      <header className="plate">
-        <Link className="plate__brand" href="/">
-          <span className="plate__serial">S-402</span>
-          <span className="plate__name">Stipend</span>
-        </Link>
-        <div className="plate__right">
-          <span className="lamp lamp--live">devnet</span>
-          <nav className="nav" aria-label="Main">
-            <a className="nav__link" href="https://stipend.docs7.io" target="_blank" rel="noreferrer">
-              Docs
-            </a>
-            <Link className="nav__link" href="#how-it-works">
-              How it works
-            </Link>
-            <Link className="nav__link" href="#faq">
-              FAQ
-            </Link>
-            <Link className="nav__cta" href="/app">
-              Console →
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <section className="bay bay--landing">
-        <div>
-          <p className="kicker">For anyone about to hand an agent a payment method</p>
-          <h1 className="thesis">
-            Your agent gets a <em>budget</em>.
-            <br />
-            Not your keys.
-          </h1>
-          <p className="gloss">
-            An agent that buys data with your card is an agent you cannot audit. Stipend gives it its
-            own wallet, a spending policy checked <strong>before every signature</strong>, and a
-            receipt for each purchase that settles on Solana in about a tenth of a second.
-          </p>
-
-          <div className="controls">
-            <Link className="key key--go" href="/start">
-              Create your agent
-              <span className="key__price">2 minutes</span>
-            </Link>
-            <Link className="key key--stop" href="/app">
-              Open the demo console
-              <span className="key__price">no signup</span>
-            </Link>
+    <LandingShell>
+      <SiteNav />
+      <main>
+        <section className="hero-section">
+          <div className="hero-backdrop" aria-hidden="true">
+            <div className="hero-backdrop-img">
+              <Image
+                src="/images/hero-treasury-monolith.webp"
+                alt=""
+                fill
+                preload
+                sizes="100vw"
+                style={{ objectFit: 'cover' }}
+              />
+            </div>
+            <div className="hero-scrim" />
+            <svg className="hero-grain" xmlns="http://www.w3.org/2000/svg" focusable="false">
+              <filter id="hero-grain-noise">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.82"
+                  numOctaves="3"
+                  stitchTiles="stitch"
+                />
+                <feColorMatrix type="saturate" values="0" />
+              </filter>
+              <rect width="100%" height="100%" filter="url(#hero-grain-noise)" />
+            </svg>
           </div>
 
-          <ul className="legend">
-            <li className="legend__item">
-              Real devnet settlement<span className="legend__price">0.1s</span>
-            </li>
-            <li className="legend__item">
-              Policy before signature<span className="legend__price">enforced</span>
-            </li>
-            <li className="legend__item">
-              Every receipt<span className="legend__price">on explorer</span>
-            </li>
-          </ul>
-        </div>
-
-        <HeroDial />
-      </section>
-
-      <Reveal className="problem">
-        <div className="problem__cell">
-          <span className="problem__k">Card rails</span>
-          <span className="problem__v problem__v--warn">$0.30 + 2.9%</span>
-          <span className="problem__note">
-            charged on every transaction, so a four-cent sale loses twenty-six cents
-          </span>
-        </div>
-        <div className="problem__cell">
-          <span className="problem__k">Solana</span>
-          <span className="problem__v problem__v--ok">5,000 lamports</span>
-          <span className="problem__note">
-            about a tenth of a cent at $190 a SOL, which is the only reason per-call pricing exists
-          </span>
-        </div>
-        <div className="problem__cell">
-          <span className="problem__k">What changes</span>
-          <span className="problem__v">Per-call buying</span>
-          <span className="problem__note">
-            an agent can pay two cents for one answer, from a vendor that would otherwise want a
-            plan and a card on file
-          </span>
-        </div>
-      </Reveal>
-
-      <Reveal delay={40}>
-        <Scenario />
-      </Reveal>
-
-      <Reveal delay={60}>
-        <div id="how-it-works">
-          <HowItWorks />
-        </div>
-      </Reveal>
-
-      <Proof />
-
-      <Reveal className="panels">
-        <div className="panels__head">
-          <h2 className="panels__title">What you get when you sign in</h2>
-          <p className="panels__lede">
-            The console is not a pitch. It is the four panels you use every day once an agent is
-            spending.
-          </p>
-        </div>
-        <div className="panels__grid">
-          {CONSOLE_PANELS.map((panel) => (
-            <div className="panels__cell" key={panel.k}>
-              <span className="panels__k">{panel.k}</span>
-              <span className="panels__v">{panel.v}</span>
+          <div className="hero-content hero-intro">
+            <div className="hero-copy">
+              <h1 className="display-hero hero-title">
+                Your agent gets a budget.
+                <br />
+                Not your keys.
+              </h1>
+              <p className="hero-sub">
+                Budget-enforced Solana wallets for AI agents. An agent with your card is an agent
+                you cannot audit — give it a spending policy checked before every signature, and
+                0.1s settlement.
+              </p>
+              <div className="hero-actions">
+                <Link className="btn-pill" href="/start">
+                  Create your agent
+                </Link>
+                <Link className="link-quiet" href="/app">
+                  Open demo console →
+                </Link>
+              </div>
+              <p className="hero-micro">2 min setup · free devnet · no card required</p>
             </div>
-          ))}
-        </div>
-      </Reveal>
 
-      <div id="faq">
+            <PolicyGate />
+          </div>
+        </section>
+
+        <section className="rails-strip" aria-label="Card rails compared with Solana settlement">
+          <div className="container rails-strip__grid">
+            {RAILS.map((rail) => (
+              <div className="rails-cell" key={rail.k}>
+                <span className="rails-cell__k">{rail.k}</span>
+                <span className={`rails-cell__v rails-cell__v--${rail.tone} tabular`}>{rail.v}</span>
+                <p className="rails-cell__note">{rail.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <TaglineReveal />
+
+        <Scenario />
+
+        <HowItWorks />
+
+        <section className="proof-band" aria-label="Solana fee comparison and console preview">
+          <div className="container">
+            <Proof />
+            <div className="proof-band__divider" />
+            <ConsolePreview />
+          </div>
+        </section>
+
         <Faq />
-      </div>
 
-      <Reveal className="closing">
-        <div>
-          <h2 className="closing__title">Set the caps once. Then let it buy.</h2>
-          <p className="closing__body">
-            You will name the agent, choose a per-call cap and a daily budget, and get back a wallet,
-            an API token and a console. It takes about two minutes, and nothing is signed until you
-            run a job.
-          </p>
-        </div>
-        <div className="closing__actions">
-          <Link className="key key--go" href="/start">
-            Create your agent
-          </Link>
-          <Link className="key key--stop" href="/app">
-            See it working first
-          </Link>
-        </div>
-      </Reveal>
+        <section className="closing-cta" aria-labelledby="closing-title">
+          <div className="container closing-cta__inner">
+            <h2 className="heading-1" id="closing-title">
+              Give your agent a budget today.
+            </h2>
+            <p className="closing-cta__sub">
+              Starts on Solana devnet in two minutes. No card on file.
+            </p>
+            <div className="closing-cta__actions">
+              <Link className="btn-pill" href="/start">
+                Create your agent
+              </Link>
+              <Link className="link-quiet" href="/app">
+                Open demo console →
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
 
-      <footer className="foot">
-        <span>Solana devnet · demo stablecoin · signals fetched live at call time</span>
-        <span>built for the MLH × Solana hackathon</span>
+      <footer className="colophon">
+        <div className="container colophon__grid">
+          <div className="colophon__brand">
+            <Link className="colophon__wordmark" href="/">
+              <BrandMark size={24} />
+              <span>Stipend</span>
+            </Link>
+            <p className="colophon__descriptor">
+              Stipend — Budget-enforced Solana wallets for AI agents. Policy before signature,
+              settlement in a tenth of a second.
+            </p>
+          </div>
+
+          <nav className="colophon__col" aria-labelledby="colophon-product">
+            <h2 className="colophon__k" id="colophon-product">
+              Product
+            </h2>
+            <Link href="/#how-it-works">How it works</Link>
+            <Link href="/app">Demo Console</Link>
+            <a href="https://stipend.docs7.io" target="_blank" rel="noreferrer">
+              Docs
+            </a>
+          </nav>
+
+          <nav className="colophon__col" aria-labelledby="colophon-protocol">
+            <h2 className="colophon__k" id="colophon-protocol">
+              Protocol
+            </h2>
+            <Link href="/app">Devnet Status</Link>
+            <a href="https://explorer.solana.com/?cluster=devnet" target="_blank" rel="noreferrer">
+              Explorer
+            </a>
+            <Link href="/#faq">FAQ</Link>
+          </nav>
+
+          <nav className="colophon__col" aria-labelledby="colophon-start">
+            <h2 className="colophon__k" id="colophon-start">
+              Start
+            </h2>
+            <Link href="/start">Create your agent</Link>
+            <a href="https://stipend.docs7.io/get-started" target="_blank" rel="noreferrer">
+              Get started
+            </a>
+            <Link href="/#how-it-works">Policy mechanics</Link>
+          </nav>
+        </div>
       </footer>
-    </main>
+    </LandingShell>
   );
 }
