@@ -3,7 +3,7 @@ import { Keypair, PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { DEFAULT_POLICY, type Policy } from './config';
 import { readDocument, writeDocument } from './persist';
-import { privyConfigured, verifyPrivyRequest } from './privy';
+import { verifyPrivyRequest } from './privy';
 
 /**
  * Agents are first-class records tied to a user identity (`ownerUserId`, a Privy
@@ -220,11 +220,12 @@ export async function canMutate(request: Request, agentId: string): Promise<bool
   const target = await getAgent(agentId);
   if (!target) return false;
 
+  // The public live demo sandbox is open to anyone without signing in.
+  if (target.demo === true) return true;
+
   const auth = await verifyPrivyRequest(request);
   if (auth) {
-    if (target.demo) return true;
-    if (target.ownerUserId === auth.userId) return true;
-    return false;
+    return target.ownerUserId === auth.userId;
   }
 
   const token = request.headers.get('x-agent-token');
@@ -233,5 +234,5 @@ export async function canMutate(request: Request, agentId: string): Promise<bool
     return Boolean(owner && owner.id === agentId);
   }
 
-  return !privyConfigured() && target.demo === true;
+  return false;
 }

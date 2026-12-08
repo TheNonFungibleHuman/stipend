@@ -54,22 +54,21 @@ export async function GET(request: Request) {
   }
 
   const auth = await verifyPrivyRequest(request);
-  if (privyConfigured() && !auth) {
-    return NextResponse.json({ ok: false, error: 'Sign in required' }, { status: 401 });
-  }
 
-  // Opened only after auth and fixture checks above, so unauthenticated requests
-  // or recorded sessions never touch `.devnet/`.
   const { treasury } = await wallets();
 
   try {
     await bootstrap();
 
+    // Signed-in users see their own agents + demo. Anonymous visitors get the
+    // public live demo agent only — never any personal agent.
     const userAgents = auth
       ? await agentsForUser(auth.userId)
-      : (await allAgents()).length > 0
-        ? await allAgents()
-        : [await ensureDemoAgent()];
+      : privyConfigured()
+        ? [await ensureDemoAgent()]
+        : (await allAgents()).length > 0
+          ? await allAgents()
+          : [await ensureDemoAgent()];
 
     const requestedParam = url.searchParams.get('agent');
     const selected =
