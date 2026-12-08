@@ -85,12 +85,12 @@ export function Faq() {
       ),
     },
     {
-      q: 'Do I need to know crypto or manage a Solana wallet?',
+      q: 'How do I top up my allowance?',
       a: (
         <p>
-          No. Solana is just the settlement layer under the hood — it is what makes a 2-cent tool
-          call possible without a 30-cent credit card fee. Today Stipend is live on Solana devnet
-          with free test funds, and mainnet with USDC is coming soon.
+          Today Stipend runs live on Solana devnet with free test funds so you can test the full
+          flow right away. On mainnet (coming soon), you will be able to top up your allowance two
+          ways: directly with USDC on Solana or with your credit/debit card.
         </p>
       ),
     },

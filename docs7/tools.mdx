@@ -1,84 +1,69 @@
 ---
 title: Tools
-description: The four tools the MCP server exposes, what they cost, and what they return.
+description: The four built-in sandbox MCP tools, pricing, refusals, and duplicate-retry protection.
 ---
 
-The MCP server exposes four tools. Three spend money; one is free. Prices are per call and are
-enforced by the agent's policy like any other purchase.
+<Note>
+**Sandbox catalog:** Today's paid tools (`buy_signals`, `buy_notes`, `buy_brief`) are built-in
+hardcoded endpoints for testing caps, refusals, and receipts end to end. Real upstream tool
+providers (search, JS scraping, PDF extraction) are being wired behind `/api/mcp` next.
+</Note>
+
+The MCP server exposes four tools. Three spend from your allowance; one is free. Every paid call is
+checked against your per-call cap, daily budget, and allowlist before anything is charged.
 
 ## `agent_status` — free
 
-The agent's wallet and limits. Call it before spending when you are unsure.
+Returns your agent's balance, per-call cap, daily cap, 24-hour spend, calls left at the cap, and
+active tool prices. Call it first whenever your agent needs to check remaining budget.
 
 ```json
 { }
 ```
 
-Returns: balance, per-call cap, daily cap, spend in the last 24 hours, calls left at the cap, and
-the price list.
-
 ## `buy_signals` — $0.04
 
-Live public discussion for a query. Real threads, fetched at call time.
+Sandbox search endpoint returning live public discussion threads for a query, along with the
+settlement receipt.
 
 ```json
 { "query": "usage-based pricing for developer tools" }
 ```
 
-Returns up to six items, each with title, points, comment count, date and a discussion link — plus
-the transaction that paid for it.
-
 ## `buy_notes` — $0.06
 
-Decision-grade notes distilled from the signals. Uses the threads already bought in this session
-when they exist, so you are not paying twice for the same fetch.
+Sandbox distillation step that summarizes signals from the current session into 3–5 concise notes
+(reusing fetched signals when present so you are not paying twice).
 
 ```json
 { "query": "how should we price per call?" }
 ```
 
-Returns three to five notes, labelled with the engine that wrote them (`written by …` or
-`computed deterministically`).
-
 ## `buy_brief` — $0.08
 
-A one-page memo: recommendation first, then reasoning, then risk.
+Sandbox memo generator returning a concise recommendation, reasoning, and risk summary (120 words or
+fewer).
 
 ```json
 { "query": "should we move to usage-based pricing this quarter?" }
 ```
 
-Returns prose, 120 words or fewer.
-
 ## What a refusal looks like
 
-Every paid tool can return `isError` with a reason instead of data:
+Any call over your cap returns `isError` with the exact reason — no money moves and no signature is
+produced:
 
 ```text
 refused by policy: $5.00 is over the $0.10 per-call cap
 ```
 
-No money moved, no signature exists, and the ledger has a `refused` row. Do not retry — report the
-reason.
+## Duplicate-retry protection
 
-## Retrying
-
-An identical call (same agent, same service, same query) inside two minutes reuses the previous
-purchase instead of paying again. The result says so:
+An identical call (same agent, tool, and query) inside 120 seconds reuses the previous purchase at
+`$0` instead of charging twice:
 
 ```text
 — reused the purchase from 8s ago; nothing further was charged
 ```
 
-That is what makes a retry after a lost response safe. `STIPEND_REUSE_PURCHASE_SECONDS` changes the
-window, and `0` turns reuse off so every call is a new purchase.
-
-## Chaining
-
-`buy_notes` and `buy_brief` use whatever was bought earlier in the session. A typical run is
-`buy_signals` → `buy_notes` → `buy_brief`, which costs about **$0.18** and produces a memo grounded
-in threads fetched in the last minute.
-
-The chain also holds when the calls land on different serverless instances: the last output per step
-is stored briefly, keyed by agent, so a follow-up call reuses the threads already paid for instead of
-fetching them again. Pass the same query to each step.
+Configure the window with `STIPEND_REUSE_PURCHASE_SECONDS` (`0` disables reuse).
