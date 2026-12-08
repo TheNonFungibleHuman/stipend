@@ -91,7 +91,7 @@ export function StartPanel({
             <span className="cx-step-name">Give your agent access</span>
           </div>
           <p className="cx-step-body">
-            Paste this into Claude Code, Cursor, opencode, or any agent that can add tools. It
+            Paste this into Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness, or any AI agent harness that supports MCP. It
             carries this agent&apos;s own key, so it can spend from this wallet and no other.
           </p>
           <div className="cx-actions">
