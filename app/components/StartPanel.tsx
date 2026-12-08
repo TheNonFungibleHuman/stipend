@@ -13,14 +13,10 @@ export function StartPanel({
   agent,
   baseUrl,
   balanceRaw,
-  onFund,
-  funding,
 }: {
   agent: PublicAgent;
   baseUrl: string;
   balanceRaw: number;
-  onFund: () => void;
-  funding: boolean;
 }) {
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -67,17 +63,12 @@ export function StartPanel({
         <li className="cx-step">
           <div className="cx-step-head">
             <span className="cx-badge cx-badge--muted">WALLET</span>
-            <span className="cx-step-name">Put money in this agent&apos;s wallet</span>
+            <span className="cx-step-name">Starter allowance ready</span>
           </div>
           <p className="cx-step-body">
-            Your agent can only spend what is in its own Stipend wallet — never your card. Balance
-            now: <strong>{usd(balanceRaw)}</strong>.
+            Every new agent starts with a one-time $25.00 devnet allowance and can only spend what
+            is in its own wallet. Balance now: <strong>{usd(balanceRaw)}</strong>.
           </p>
-          <div className="cx-actions">
-            <button type="button" className="cx-btn cx-btn--primary" onClick={onFund} disabled={funding}>
-              {funding ? 'Adding…' : 'Fund 25 dUSD'}
-            </button>
-          </div>
         </li>
 
         <li className="cx-step">

@@ -10,8 +10,6 @@ interface Props {
   agent: PublicAgent;
   snapshot?: ChainSnapshot;
   baseUrl: string;
-  onFund?: () => void;
-  funding?: boolean;
   onAllowlist?: (allowlist: string[]) => void;
 }
 
@@ -52,8 +50,6 @@ export function AgentPanel({
   agent,
   snapshot,
   baseUrl,
-  onFund,
-  funding,
   onAllowlist,
 }: Props) {
   const [revealed, setRevealed] = useState(false);
@@ -233,25 +229,10 @@ const { output, receipt } = await paid.json();`;
             </div>
           </dl>
 
-          {onFund && (
-            <div className="cx-stack">
-              <div className="cx-actions cx-actions--compact">
-                <button
-                  type="button"
-                  className="cx-btn cx-btn--primary cx-btn--small"
-                  onClick={onFund}
-                  disabled={funding}
-                >
-                  {funding ? 'Adding…' : 'Fund 25 dUSD'}
-                </button>
-              </div>
-              <p className="cx-note">
-                Mints demo stablecoin from the treasury into this agent&apos;s wallet. It lands in
-                the ledger as a <span className="cx-mono">funded</span> row, so the balance never
-                changes without a record.
-              </p>
-            </div>
-          )}
+          <p className="cx-note">
+            Every new agent starts with a one-time $25.00 devnet allowance. Mainnet top-ups via USDC
+            on Solana or card are coming soon.
+          </p>
         </div>
 
         <div className="cx-agent-col cx-agent-col--connect">

@@ -22,6 +22,8 @@ export interface AgentRecord {
   policy: Policy;
   createdAt: string;
   demo?: boolean;
+  /** True once the one-time devnet starter grant (25 dUSD) has been minted. */
+  initialFunded?: boolean;
 }
 
 export interface PublicAgent {
@@ -161,6 +163,18 @@ export async function createAgent(input: {
     await writeDocument('agents', { agents: [...agents, record] });
     globalForAgents.__stipendAgents = [...agents, record];
     return record;
+  });
+}
+
+
+export async function markInitialFunded(id: string): Promise<void> {
+  return withLock(async () => {
+    const agents = await allAgents();
+    const index = agents.findIndex((agent) => agent.id === id);
+    if (index === -1 || agents[index]!.initialFunded) return;
+    agents[index] = { ...agents[index]!, initialFunded: true };
+    await writeDocument('agents', { agents: [...agents] });
+    globalForAgents.__stipendAgents = [...agents];
   });
 }
 
