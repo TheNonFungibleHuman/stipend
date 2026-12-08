@@ -5,9 +5,10 @@ description: Create an allowance, set your limits, connect via MCP, and test cap
 
 Nothing to install. Everything starts in the console at https://stipend-delta.vercel.app.
 
-## 1 · Create an allowance
+## 1 · Sign in and create an allowance
 
-Open https://stipend-delta.vercel.app/start and pick a name, a **per-call cap**, and a **daily
+Open https://stipend-delta.vercel.app/app (or `/start`) and sign in or create an account via the
+Privy popup. Every agent is tied to your identity. Pick a name, a **per-call cap**, and a **daily
 budget**. Defaults are `$1.00` per call and `$5.00` per day — you can set any limit you want.
 
 ## 2 · Top up your balance
@@ -29,7 +30,7 @@ your own agent:
     "stipend": {
       "url": "https://stipend-delta.vercel.app/api/mcp",
       "headers": {
-        "Authorization": "Bearer <your_owner_token>"
+        "Authorization": "Bearer <your_agent_token>"
       }
     }
   }

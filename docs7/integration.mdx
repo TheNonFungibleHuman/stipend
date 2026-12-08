@@ -3,23 +3,24 @@ title: Connect your agent
 description: Three ways to attach a real agent — a hosted MCP endpoint, a stdio bridge, or raw HTTP.
 ---
 
-Each agent has **two keys**, and they are not interchangeable:
+Sign in to `/app` with your Stipend account (Privy) to manage your agents and caps. Each agent gets
+one scoped **API token** (`stp_…`) for machine-to-machine MCP and HTTP calls:
 
-| Key | Prefix | What it does |
+| Credential | Used on | What it does |
 | --- | --- | --- |
-| **Owner key** | `stp_…` | The agent presents it to spend; it also opens your console with full control. Keep it private. |
-| **View key** | `stp_view_…` | Opens the same console read-only. Safe to share. Cannot spend, edit limits, or reveal the owner key. |
+| **Account session** (Privy) | `/app` & `/start` | Create agents, edit caps, pause spending, and inspect receipts. |
+| **Agent token** | `stp_…` | Passed over MCP or HTTP so your agent can spend only from its own wallet within its caps. |
 
-Both are in the **Agent** panel of the console, behind Reveal and Copy.
+Copy the agent token from the **Connect** tab in `/app` behind Reveal and Copy.
 
 ## Option 1 — point your agent at the MCP endpoint (recommended)
 
 The four tools are a remote MCP server on the deployment itself, so there is nothing to download.
-Register the URL with the agent's owner key:
+Sign in to `/app`, copy your agent's token, and register the URL:
 
 ```text
 URL:    https://stipend-delta.vercel.app/api/mcp
-Header: Authorization: Bearer <your owner key>
+Header: Authorization: Bearer <your agent token>
 
 It provides four tools: agent_status, buy_signals, buy_notes, buy_brief.
 Call agent_status first when you are unsure about budget. Use buy_signals when I ask what
