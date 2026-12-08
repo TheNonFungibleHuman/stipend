@@ -89,7 +89,7 @@ export default function Landing() {
                 </Link>
               </div>
               <p className="hero-micro">
-                Works in any AI agent harness (Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness) · Built on Solana <SolanaMark3D /> · Free sandbox
+                Works in any AI agent harness (Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness) · Built on Solana <SolanaMark3D /> · Live on devnet — Mainnet coming soon
               </p>
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function Landing() {
               One allowance for every tool your agent calls.
             </h2>
             <p className="closing-cta__sub">
-              Try it in the free sandbox in two minutes. Connects via MCP or HTTP.
+              Live on Solana devnet today — mainnet coming soon. Connects via MCP or HTTP in two minutes.
             </p>
             <div className="closing-cta__actions">
               <Link className="btn-pill" href="/start">
@@ -149,7 +149,7 @@ export default function Landing() {
               <span>Stipend</span>
             </Link>
             <p className="colophon__descriptor">
-              Stipend — One prepaid allowance for AI agent tools. Built on Solana <SolanaMark3D />.
+              Stipend — One prepaid allowance for AI agent tools. Built on Solana <SolanaMark3D /> · Mainnet coming soon.
             </p>
           </div>
 
