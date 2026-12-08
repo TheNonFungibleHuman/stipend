@@ -2873,3 +2873,122 @@
     padding: 20px 16px 40px;
   }
 }
+
+
+/* ---- Mercury / Stripe / Linear Borderless Surface Craft -------------- */
+
+:root,
+:root[data-theme='light'] {
+  --cx-ground: #f6f6f3;
+  --cx-surface: #fcfcf9;
+  --cx-surface-raised: #eceae3;
+  --cx-hairline: rgba(17, 18, 16, 0.07);
+  --cx-hairline-strong: rgba(17, 18, 16, 0.11);
+  --cx-card-shadow: 0 1px 2px rgba(17, 18, 16, 0.04), 0 6px 20px rgba(17, 18, 16, 0.025);
+  --cx-btn-tonal: #eae8e1;
+  --cx-btn-tonal-hover: #e1dfd6;
+}
+
+:root[data-theme='dark'] {
+  --cx-ground: #0b0d0c;
+  --cx-surface: #121514;
+  --cx-surface-raised: #1a1e1c;
+  --cx-hairline: rgba(245, 244, 240, 0.065);
+  --cx-hairline-strong: rgba(245, 244, 240, 0.11);
+  --cx-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --cx-btn-tonal: #191d1b;
+  --cx-btn-tonal-hover: #222725;
+}
+
+/* Sidebar: tonal separation instead of heavy border */
+.cx-sidebar {
+  background: var(--cx-ground);
+  border-right: 1px solid var(--cx-hairline);
+}
+
+/* StatusStrip: completely borderless on canvas, separated only by whisper dividers */
+.cx-status,
+.cx-strip {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 6px 0 18px !important;
+  border-bottom: 1px solid var(--cx-hairline) !important;
+}
+
+.cx-kpi {
+  border-color: var(--cx-hairline) !important;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+.cx-kpi:first-child {
+  padding-left: 0 !important;
+}
+
+/* Panels: tonal surface + ambient shadow / top sheen, NO heavy wireframe outline */
+.cx-panel {
+  background: var(--cx-surface) !important;
+  border: 0 !important;
+  box-shadow: var(--cx-card-shadow) !important;
+  border-radius: 12px !important;
+}
+
+/* Overview Recent Activity & Ledger: completely frameless on canvas like Mercury */
+.cx-panel--ledger,
+.cx-panel[aria-label='Recent activity'] {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 4px 0 0 !important;
+}
+
+/* Buttons, selects, and status pills: soft tonal fills, zero generic box outlines */
+.cx-btn--ghost,
+.cx-select,
+.cx-network,
+.cx-preset,
+.cx-copy-inline {
+  background: var(--cx-btn-tonal) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.cx-btn--ghost:hover:not(:disabled),
+.cx-preset:hover:not(:disabled),
+.cx-copy-inline:hover {
+  background: var(--cx-btn-tonal-hover) !important;
+}
+
+.cx-preset.is-active,
+.cx-preset[aria-pressed='true'] {
+  background: rgba(232, 76, 30, 0.14) !important;
+  color: var(--accent) !important;
+}
+
+/* Inputs & textareas: soft recessed tonal surface instead of harsh box border */
+.cx-input,
+.cx-textarea,
+.cx-amount-wrap {
+  background: var(--cx-surface-raised) !important;
+  border: 1px solid transparent !important;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cx-input:focus,
+.cx-textarea:focus,
+.cx-amount-wrap:focus-within {
+  border-color: var(--accent) !important;
+}
+
+/* Badges: soft tonal pills without hard outline stroke */
+.cx-badge {
+  border: 0 !important;
+}
+
+.cx-quick-bar {
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--cx-hairline) !important;
+  padding: 4px 0 18px !important;
+}
