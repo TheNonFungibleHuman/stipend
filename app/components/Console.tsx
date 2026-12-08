@@ -571,7 +571,7 @@ export default function Console({
       id: 'connect',
       target: '[data-tour="nav-connect"]',
       title: 'Connect via MCP',
-      body: 'Grab your MCP server config (URL + Bearer token) for Claude Code, Cursor, or OpenCode.',
+      body: 'Grab your MCP server config (URL + Bearer token) for any AI agent harness — Claude Code, Cursor, Antigravity, OpenCode, or DeepSeek Harness.',
       onEnter: () => setSection('connect'),
     },
     {
