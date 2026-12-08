@@ -107,35 +107,24 @@ export async function getAgent(id: string): Promise<AgentRecord | undefined> {
   return (await refreshAgents()).find((agent) => agent.id === id);
 }
 
-/**
- * Legacy personal agents created before user auth existed have no `ownerUserId`.
- * Claim them for the signed-in user on first load so existing agents keep showing.
- */
-export async function claimUnownedAgents(userId: string): Promise<AgentRecord[]> {
-  return withLock(async () => {
-    const agents = await allAgents();
-    let changed = false;
-    const updated = agents.map((agent) => {
-      if (!agent.demo && !agent.ownerUserId) {
-        changed = true;
-        return { ...agent, ownerUserId: userId };
-      }
-      return agent;
-    });
-    if (changed) {
-      await writeDocument('agents', { agents: updated });
-      globalForAgents.__stipendAgents = updated;
-    }
-    return updated;
-  });
-}
-
-/** Returns all agents owned by `userId` plus the shared demo sandbox agent. */
+/** Returns only agents strictly owned by `userId`, plus the shared demo sandbox agent. */
 export async function agentsForUser(userId: string): Promise<AgentRecord[]> {
-  const agents = await claimUnownedAgents(userId);
+  const agents = await allAgents();
   const owned = agents.filter((agent) => !agent.demo && agent.ownerUserId === userId);
   const demo = agents.find((agent) => agent.demo) ?? (await ensureDemoAgent());
   return [...owned, demo];
+}
+
+export async function deleteAgent(id: string): Promise<boolean> {
+  return withLock(async () => {
+    const agents = await allAgents();
+    const target = agents.find((agent) => agent.id === id);
+    if (!target || target.demo) return false;
+    const remaining = agents.filter((agent) => agent.id !== id);
+    await writeDocument('agents', { agents: remaining });
+    globalForAgents.__stipendAgents = remaining;
+    return true;
+  });
 }
 
 export async function createAgent(input: {
@@ -234,7 +223,7 @@ export async function canMutate(request: Request, agentId: string): Promise<bool
   const auth = await verifyPrivyRequest(request);
   if (auth) {
     if (target.demo) return true;
-    if (!target.ownerUserId || target.ownerUserId === auth.userId) return true;
+    if (target.ownerUserId === auth.userId) return true;
     return false;
   }
 

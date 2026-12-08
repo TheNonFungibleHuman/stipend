@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { agentByToken, canMutate, getAgent, setPolicy, toPublicRedacted } from '@/lib/agents';
+import { agentByToken, canMutate, deleteAgent, getAgent, setPolicy, toPublicRedacted } from '@/lib/agents';
 import { invalidateSnapshot } from '@/lib/bootstrap';
 import { verifyPrivyRequest } from '@/lib/privy';
 
@@ -23,7 +23,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   if (!agent.demo) {
     const auth = await verifyPrivyRequest(request);
-    const isPrivyOwner = Boolean(auth && (!agent.ownerUserId || agent.ownerUserId === auth.userId));
+    const isPrivyOwner = Boolean(auth && agent.ownerUserId === auth.userId);
     const token = request.headers.get('x-agent-token');
     const tokenOwner = token ? await agentByToken(token) : undefined;
     const isTokenOwner = Boolean(tokenOwner && tokenOwner.id === id);
@@ -51,4 +51,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   invalidateSnapshot();
   return NextResponse.json({ policy });
+}
+
+/** Deletes a personal agent owned by the signed-in user. Demo agents cannot be deleted. */
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!(await canMutate(request, id))) {
+    return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
+  }
+  const removed = await deleteAgent(id);
+  if (!removed) {
+    return NextResponse.json({ error: 'agent not found or cannot be deleted' }, { status: 400 });
+  }
+  invalidateSnapshot();
+  return NextResponse.json({ ok: true });
 }

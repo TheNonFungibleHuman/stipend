@@ -434,6 +434,27 @@ export default function Console({
     }
   };
 
+  const deleteActiveAgent = async () => {
+    if (!active || active.demo) return;
+    setActionError(null);
+    try {
+      const headers = await authHeaders();
+      const response = await fetch(`/api/agents/${active.id}`, {
+        method: 'DELETE',
+        headers,
+      });
+      if (!response.ok) {
+        const json = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error ?? `could not delete agent (${response.status})`);
+      }
+      setAgentId(undefined);
+      activeId.current = undefined;
+      await loadState(true);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'could not delete agent');
+    }
+  };
+
   const switchAgent = (id: string) => {
     setAgentId(id);
     activeId.current = id;
@@ -1132,6 +1153,7 @@ export default function Console({
                 snapshot={snapshot}
                 baseUrl={baseUrl}
                 onAllowlist={(list) => void applyAllowlist(list)}
+                onDelete={!active.demo ? deleteActiveAgent : undefined}
               />
             </div>
           )}

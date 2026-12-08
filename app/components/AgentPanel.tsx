@@ -11,6 +11,7 @@ interface Props {
   snapshot?: ChainSnapshot;
   baseUrl: string;
   onAllowlist?: (allowlist: string[]) => void;
+  onDelete?: () => Promise<void> | void;
 }
 
 /** A copy control that can also carry a visible label, for the code header bar. */
@@ -51,8 +52,11 @@ export function AgentPanel({
   snapshot,
   baseUrl,
   onAllowlist,
+  onDelete,
 }: Props) {
   const [revealed, setRevealed] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [payee, setPayee] = useState('');
   const [tab, setTab] = useState<'prompt' | 'config' | 'http'>('prompt');
   const tabRefs = useRef<Partial<Record<'prompt' | 'config' | 'http', HTMLButtonElement | null>>>({});
@@ -233,6 +237,47 @@ const { output, receipt } = await paid.json();`;
             Every new agent starts with a one-time $25.00 devnet allowance. Mainnet top-ups via USDC
             on Solana or card are coming soon.
           </p>
+
+          {!agent.demo && onDelete && (
+            <div className="cx-actions cx-actions--compact" style={{ marginTop: 12 }}>
+              {confirmDelete ? (
+                <>
+                  <button
+                    type="button"
+                    className="cx-btn cx-btn--primary cx-btn--small"
+                    disabled={deleting}
+                    onClick={async () => {
+                      setDeleting(true);
+                      try {
+                        await onDelete();
+                      } finally {
+                        setDeleting(false);
+                        setConfirmDelete(false);
+                      }
+                    }}
+                  >
+                    {deleting ? 'Deleting…' : 'Confirm delete'}
+                  </button>
+                  <button
+                    type="button"
+                    className="cx-btn cx-btn--ghost cx-btn--small"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="cx-btn cx-btn--ghost cx-btn--small"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  Delete agent
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="cx-agent-col cx-agent-col--connect">
