@@ -89,7 +89,7 @@ export default function Landing() {
                 </Link>
               </div>
               <p className="hero-micro">
-                Works in any AI agent harness (Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness) · Built on Solana <SolanaMark3D /> · Live on devnet — Mainnet coming soon
+                Works in any AI agent harness · Built on Solana <SolanaMark3D /> · Live on devnet — Mainnet coming soon
               </p>
             </div>
           </div>
