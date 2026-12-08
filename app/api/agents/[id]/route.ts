@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { agentByToken, canMutate, getAgent, setPolicy, toPublicRedacted } from '@/lib/agents';
 import { invalidateSnapshot } from '@/lib/bootstrap';
+import { verifyPrivyRequest } from '@/lib/privy';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,9 +13,8 @@ const schema = z.object({
 });
 
 /**
- * An agent may read its own record with its own key. The demo agent is the
- * public sandbox. Everyone else is somebody's private agent, and this endpoint
- * never returns a key at all.
+ * An agent may be read by its authenticated Privy owner or by its own MCP token.
+ * The demo agent is readable by any authenticated user.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,10 +22,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!agent) return NextResponse.json({ error: 'no such agent' }, { status: 404 });
 
   if (!agent.demo) {
+    const auth = await verifyPrivyRequest(request);
+    const isPrivyOwner = Boolean(auth && (!agent.ownerUserId || agent.ownerUserId === auth.userId));
     const token = request.headers.get('x-agent-token');
-    const owner = token ? await agentByToken(token) : undefined;
-    if (!owner || owner.id !== id) {
-      return NextResponse.json({ error: 'that key does not belong to this agent' }, { status: 403 });
+    const tokenOwner = token ? await agentByToken(token) : undefined;
+    const isTokenOwner = Boolean(tokenOwner && tokenOwner.id === id);
+
+    if (!isPrivyOwner && !isTokenOwner) {
+      return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
     }
   }
 
@@ -36,7 +40,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!(await canMutate(request, id))) {
-    return NextResponse.json({ error: 'that key does not belong to this agent' }, { status: 403 });
+    return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => ({})));

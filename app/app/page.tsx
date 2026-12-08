@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 export default async function ConsolePage({
   searchParams,
 }: {
-  searchParams: Promise<{ agent?: string; token?: string; view?: string }>;
+  searchParams: Promise<{ agent?: string }>;
 }) {
-  const { agent, token, view } = await searchParams;
-  return <Console initialAgentId={agent} initialToken={token} initialView={view} />;
+  const { agent } = await searchParams;
+  return <Console initialAgentId={agent} />;
 }

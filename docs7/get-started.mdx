@@ -1,65 +1,72 @@
 ---
 title: Get started
-description: Create an agent, set its limits, fund it, and run a paid task — all from the console.
+description: Create an allowance, set your limits, connect via MCP, and test caps in two minutes.
 ---
 
-You do not install anything to use Stipend. Everything below happens in the console at
-`STIPEND_URL`.
+Nothing to install. Everything starts in the console at https://stipend-delta.vercel.app.
 
-## 1 · Open the console
+## 1 · Sign in and create an allowance
 
-Go to https://stipend-delta.vercel.app and choose **Create your agent**. You will be asked for a name, a per-call cap
-and a daily budget.
+Open https://stipend-delta.vercel.app/app (or `/start`) and sign in or create an account via the
+Privy popup. Every agent is tied to your identity. Pick a name, a **per-call cap**, and a **daily
+budget**. Defaults are `$1.00` per call and `$5.00` per day — you can set any limit you want.
 
-<Note>
-The limits are yours to set. Stipend imposes no ceiling — type any amount you are willing to lose.
-The only hard limit is that an agent cannot spend more than it holds.
-</Note>
+## 2 · Top up your balance
 
-## 2 · Set the limits
+- **Today (Solana devnet):** Click **Fund 25 dUSD** in `Overview` or `Connect` to mint free test
+  funds into your agent's allowance.
+- **Mainnet (coming soon):** Top up two ways — directly with **USDC on Solana** or with your
+  **credit/debit card**.
 
-- **Per-call cap** — the most a single purchase may cost. A $0.10 cap refuses a $5.00 vendor.
-- **Daily budget** — a rolling 24-hour ceiling. When it is used up, the agent stops being able to buy.
-- **Payee allowlist** (optional) — restrict which vendors may be paid at all.
+## 3 · Connect via MCP
 
-These are checked *before* a signature exists. Lowering them is the fastest way to see the product
-work.
+You can connect any MCP-ready AI agent harness (**Claude Code, Cursor, Antigravity, OpenCode,
+DeepSeek Harness**, or a custom agent) in two ways:
 
-## 3 · Fund the agent
+**Option A — First-time PIN pairing (zero config):** Add the MCP URL with no header yet:
 
-Press **Add 25 dUSD** in the Agent panel. That mints demo stablecoin from the treasury into the
-agent's wallet, and it appears in the ledger as a `funded` row — money entering the account is as
-visible as money leaving it.
+```json
+{
+  "mcpServers": {
+    "stipend": {
+      "url": "https://stipend-delta.vercel.app/api/mcp"
+    }
+  }
+}
+```
 
-## 4 · Use it from your own agent
+On the first call (or via `stipend_auth`), Stipend gives your agent a one-time confirmation PIN
+(e.g. `STP-4829`) and a link to `/app/authorize?code=STP-4829`. Open the link, sign in with Privy,
+verify the PIN, and approve an agent allowance — your harness receives its scoped `stp_…` token
+immediately.
 
-This is the real path. Your own agent — Claude Code, Cursor, opencode, or anything that can add
-tools — buys through Stipend and pays from this agent's wallet. Your agent's page shows the three
-steps and a block of text to paste into it.
+**Option B — Direct Bearer token:** Open **Connect** in `/app` and paste the ready-made config:
 
-Every purchase your agent makes appears in the ledger below, with the price and a link to the
-transaction on Solana.
+```json
+{
+  "mcpServers": {
+    "stipend": {
+      "url": "https://stipend-delta.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <your_agent_token>"
+      }
+    }
+  }
+}
+```
 
-## 5 · Or try the demo agent
+## 4 · Test caps safely in Playground
 
-The demo agent is a shared sandbox for seeing the flow without setting anything up. Press **Run
-pipeline** and it buys three services it does not control:
+Switch to **Playground** in the `/app` sidebar to test the built-in sandbox tools without risking
+anything:
 
-| Step | Service | Price |
-| --- | --- | --- |
-| 1 | Signal Search — live public discussion | $0.04 |
-| 2 | Summariser — decision-grade notes | $0.06 |
-| 3 | Brief Writer — a one-page memo | $0.08 |
+1. **Run demo task** — runs three hardcoded sandbox tool calls (`$0.04` → `$0.06` → `$0.08`) and
+   logs each receipt in **Ledger**.
+2. **Test refusal** — calls a `$5.00` endpoint that trips your per-call cap and stops at `$0`.
+3. **Send test 402** — previews a policy check and duplicate-retry skip with `0` spend.
+4. **Pause spending** — flip the kill switch in **Overview** or **Limits** to freeze spending
+   immediately.
 
-Each step is a real `402 → authorize → retry` handshake. When it finishes, the ledger has three
-receipts with explorer links, and the memo is on screen.
-
-## 6 · Prove the cap
-
-Set the per-call cap to `$0.05` and run the demo again. The `$0.04` call settles; the `$0.06` and
-`$0.08` calls are **refused** with the reason, and no signature is produced. A refusal costs nothing
-because nothing moves.
-
-<Card title="What your agent can buy" icon="plug" href="/tools">
-  The four tools your agent gets, and what each one returns.
+<Card title="Built-in sandbox tools" icon="plug" href="/tools">
+  Inspect the four built-in MCP tools, refusal format, and duplicate-retry protection.
 </Card>

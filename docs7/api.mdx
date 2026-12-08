@@ -71,7 +71,7 @@ Free. What an agent checks before spending. Requires `x-agent-token`.
 
 ## `PATCH /api/agents/{id}`
 
-Change limits. Requires the owner key when one is presented; a view key is rejected with `403`.
+Change limits. Requires an authenticated Privy session for the agent's owner or the agent's `x-agent-token`; unauthorized callers receive `403`.
 
 ```json
 { "perCallCap": 250000, "dailyCap": 25000000 }

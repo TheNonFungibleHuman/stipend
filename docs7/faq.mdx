@@ -1,55 +1,54 @@
 ---
 title: FAQ
-description: The questions people actually ask, answered without hedging.
+description: Plain answers on funding, caps, MCP harnesses, and how Stipend works.
 ---
 
 <AccordionGroup>
-  <Accordion title="Is this a router that picks the cheapest vendor?">
-    No. Nothing here chooses a vendor — your agent or your code decides. Stipend does the two things
-    that decision cannot do for itself: it pays a vendor that has no account for you, and it refuses
-    anything outside your limits before a signature exists.
+  <Accordion title="Does this replace my Claude, OpenAI, or DeepSeek plan?">
+    No. Keep using your own AI model subscription or API key as usual. Stipend only covers the extra
+    paid tools your agent calls along the way — search, scraping, PDF parsing, and data APIs — under
+    one shared budget.
   </Accordion>
 
-  <Accordion title="My model provider already bills per call. What does this add?">
-    Different layer, and your model invoice is untouched. Your provider already bills per token and
-    already caps spend. Stipend is for everything else the agent needs: search, rendering, OCR,
-    datasets. Those normally want an account, a card on file and a monthly plan.
+  <Accordion title="How do I top up my allowance?">
+    Today Stipend is live on Solana devnet with free test funds (`dUSD`) so you can test the full
+    flow right away. On mainnet (coming soon), you can top up two ways: directly with **USDC on
+    Solana** or with your **credit/debit card**.
   </Accordion>
 
-  <Accordion title="Does the end user need their own AI key?">
-    No. The vendors' reasoning is the vendor's cost, priced into the call. Your agent brings its own
-    model. The Stipend key authorises spending, nothing else.
+  <Accordion title="Which AI agent harnesses are supported?">
+    Any harness that supports MCP or standard HTTP — including Claude Code, Cursor, Antigravity,
+    OpenCode, DeepSeek Harness, and custom agent runtimes.
   </Accordion>
 
-  <Accordion title="Who holds the agent's private key?">
-    On the demo instance, the server does, so the flow works in a browser with no extension. In
-    production the key lives where the agent runs and the same key gates a signing service or a
-    policy program. The enforcement point moves; the guarantee does not.
+  <Accordion title="What stops an agent from burning through my balance in a loop?">
+    Four checks run before any cent moves: allowed vendors, per-call cap, rolling 24-hour daily
+    budget, and available balance. Identical retries inside 120 seconds reuse the first result at
+    `$0`, and you can hit **Pause spending** anytime in `/app` to freeze spend immediately.
   </Accordion>
 
-  <Accordion title="What stops it from overspending?">
-    Four checks between the quote and the signature: allowlist, per-call cap, rolling daily budget,
-    balance. A refusal builds no transaction, pays no fee, and produces no signature.
+  <Accordion title="How is this different from putting separate tool API keys in .env?">
+    Separate keys mean separate signups, separate billing dashboards, expiring monthly credits, and
+    no shared spending limit. With Stipend, one prepaid balance covers every tool your agent uses,
+    and every settled or blocked call lands in one live receipt ledger.
   </Accordion>
 
-  <Accordion title="What is dUSD?">
-    A devnet token with six decimals that the treasury mints, so an agent has something stable to
-    spend while you try the product. It is not real money and it is not redeemable.
+  <Accordion title="Are the current tools live external vendors or sandbox endpoints?">
+    Today's built-in tools (`buy_signals`, `buy_notes`, `buy_brief`, and the `$5.00` refusal check)
+    are hardcoded sandbox endpoints designed to test real cap enforcement, receipts, and retries.
+    Real upstream tool integrations (such as Exa, Firecrawl, Tavily, and PDF OCR) are next on the
+    roadmap.
   </Accordion>
 
-  <Accordion title="Does a vendor need an account or a billing integration?">
-    No. It publishes a price on the `402`, then reads the payee's balance on chain before answering.
-    Payment and proof are the same object, so there is nothing to reconcile later.
-  </Accordion>
-
-  <Accordion title="Can a vendor overcharge me?">
-    It can quote anything. It cannot get paid above your per-call cap: the quote is checked before
-    signing, so an inflated price becomes a refusal with a line in the ledger.
+  <Accordion title="Can a tool overcharge me?">
+    It can quote any price, but it cannot get paid above your per-call cap. Every quote is checked
+    against your policy before signing, so an overpriced call is blocked at `$0` and logged in
+    **Ledger**.
   </Accordion>
 
   <Accordion title="When would I not need Stipend?">
-    If your agent only ever calls one vendor that already bills per call and has its own spend limit,
-    keep what you have. It earns its place when the vendor count rises or a vendor will not sell you
-    a single call.
+    If your agent only ever calls one tool whose free tier or built-in spend limit already works for
+    you, keep what you have. Stipend pays off as soon as your agent chains multiple paid tools or
+    when you want one hard budget and one audit trail across everything it calls.
   </Accordion>
 </AccordionGroup>

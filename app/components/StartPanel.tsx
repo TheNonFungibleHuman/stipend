@@ -7,12 +7,7 @@ import { usd } from '../types';
 import { agentConfig, agentPrompt } from '@/lib/prompt';
 
 /**
- * What a personal agent's console shows instead of a run button.
- *
- * The pipeline belongs to the demo agent. A personal agent is meant to be used
- * from the owner's own agent, so this page explains the three steps, hands over
- * something to paste, and then gets out of the way: purchases show up in the
- * ledger below as the agent makes them.
+ * What a personal agent's playground shows instead of a demo run button.
  */
 export function StartPanel({
   agent,
@@ -126,7 +121,7 @@ export function StartPanel({
             <strong>
               &ldquo;Buy live signals about how competitors price AI observability tools.&rdquo;
             </strong>{' '}
-            Each purchase lands in the table below with its price and a link to the transaction, so
+            Each purchase lands in the ledger with its price and a link to the transaction, so
             you can see exactly what your agent bought and what it cost.
           </p>
         </li>
@@ -150,18 +145,6 @@ export function StartPanel({
               {agent.address}
             </button>
             {copied === 'address' && <span className="cx-note">copied</span>}
-          </dd>
-        </div>
-        <div className="cx-fact">
-          <dt>Read-only link</dt>
-          <dd>
-            <button
-              type="button"
-              className="cx-btn cx-btn--quiet"
-              onClick={() => void copy(`${baseUrl}/app?view=${agent.viewToken}`, 'view')}
-            >
-              {copied === 'view' ? 'Copied' : 'Share what this agent bought'}
-            </button>
           </dd>
         </div>
       </dl>

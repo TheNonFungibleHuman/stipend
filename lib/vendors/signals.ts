@@ -101,7 +101,7 @@ async function fetchHits(
   for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
 
   const response = await fetch(url, {
-    headers: { 'User-Agent': 'stipend-demo/1.0 (hackathon demo)' },
+    headers: { 'User-Agent': 'stipend/1.0 (+https://stipend-delta.vercel.app)' },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`source responded ${response.status}`);

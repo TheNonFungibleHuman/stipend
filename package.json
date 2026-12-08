@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@privy-io/node": "^0.43.0",
+    "@privy-io/react-auth": "^3.53.0",
     "@solana/spl-token": "^0.4.9",
     "@solana/web3.js": "^1.95.0",
     "bs58": "^6.0.0",

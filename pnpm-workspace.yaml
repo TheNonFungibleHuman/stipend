@@ -4,7 +4,13 @@ packages:
 # pnpm 11 reads per-package build permission here. These four are native or
 # binary postinstalls required by the Solana JS SDK and the TS runner.
 allowBuilds:
+  '@reown/appkit': set this to true or false
   bigint-buffer: true
   bufferutil: true
   esbuild: true
   utf-8-validate: true
+
+minimumReleaseAgeExclude:
+  - '@privy-io/js-sdk-core@0.82.1'
+  - '@privy-io/react-auth@3.53.0'
+  - '@privy-io/routes@0.5.4'

@@ -10,7 +10,6 @@ interface Props {
   agent: PublicAgent;
   snapshot?: ChainSnapshot;
   baseUrl: string;
-  readOnly?: boolean;
   onFund?: () => void;
   funding?: boolean;
   onAllowlist?: (allowlist: string[]) => void;
@@ -53,7 +52,6 @@ export function AgentPanel({
   agent,
   snapshot,
   baseUrl,
-  readOnly,
   onFund,
   funding,
   onAllowlist,
@@ -73,9 +71,7 @@ export function AgentPanel({
     setTab(next);
     tabRefs.current[next]?.focus();
   };
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const ownerUrl = `${origin}/app?token=${agent.token}`;
-  const viewUrl = `${origin}/app?view=${agent.viewToken}`;
+  const origin = typeof window === 'undefined' ? baseUrl : window.location.origin;
 
   const prompt = agentPrompt({ origin, token: agent.token });
 
@@ -151,26 +147,20 @@ const { output, receipt } = await paid.json();`;
             <div className="cx-fact">
               <dt>API token</dt>
               <dd className="cx-mono">
-                {readOnly ? (
-                  <span className="cx-note">hidden in a shared view</span>
-                ) : (
-                  <>
-                    {revealed ? agent.token : `${agent.token.slice(0, 7)}${'•'.repeat(12)}`}
-                    <button
-                      type="button"
-                      className="cx-copy-inline"
-                      aria-label={revealed ? 'Hide API token' : 'Reveal API token'}
-                      onClick={() => setRevealed((value) => !value)}
-                    >
-                      {revealed ? (
-                        <EyeSlash size={14} weight="regular" aria-hidden="true" />
-                      ) : (
-                        <Eye size={14} weight="regular" aria-hidden="true" />
-                      )}
-                    </button>
-                    <CopyButton value={agent.token} label="Copy API token" />
-                  </>
-                )}
+                {revealed ? agent.token : `${agent.token.slice(0, 7)}${'•'.repeat(12)}`}
+                <button
+                  type="button"
+                  className="cx-copy-inline"
+                  aria-label={revealed ? 'Hide API token' : 'Reveal API token'}
+                  onClick={() => setRevealed((value) => !value)}
+                >
+                  {revealed ? (
+                    <EyeSlash size={14} weight="regular" aria-hidden="true" />
+                  ) : (
+                    <Eye size={14} weight="regular" aria-hidden="true" />
+                  )}
+                </button>
+                <CopyButton value={agent.token} label="Copy API token" />
               </dd>
             </div>
             <div className="cx-fact">
@@ -197,49 +187,45 @@ const { output, receipt } = await paid.json();`;
                   {agent.policy.allowlist.map((entry) => (
                     <span className="cx-payee" key={entry}>
                       <span>{entry}</span>
-                      {!readOnly && (
-                        <button
-                          type="button"
-                          aria-label={`Remove ${entry}`}
-                          onClick={() =>
-                            onAllowlist?.(agent.policy.allowlist.filter((item) => item !== entry))
-                          }
-                        >
-                          <X size={12} weight="regular" aria-hidden="true" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${entry}`}
+                        onClick={() =>
+                          onAllowlist?.(agent.policy.allowlist.filter((item) => item !== entry))
+                        }
+                      >
+                        <X size={12} weight="regular" aria-hidden="true" />
+                      </button>
                     </span>
                   ))}
                 </div>
-                {!readOnly && (
-                  <form
-                    className="cx-form-inline"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const value = payee.trim();
-                      if (!value || agent.policy.allowlist.includes(value)) return;
-                      onAllowlist?.([...agent.policy.allowlist, value]);
-                      setPayee('');
-                    }}
+                <form
+                  className="cx-form-inline"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = payee.trim();
+                    if (!value || agent.policy.allowlist.includes(value)) return;
+                    onAllowlist?.([...agent.policy.allowlist, value]);
+                    setPayee('');
+                  }}
+                >
+                  <input
+                    className="cx-input"
+                    value={payee}
+                    placeholder="vendor id or wallet address"
+                    aria-label="Vendor id or wallet address"
+                    onChange={(event) => setPayee(event.target.value)}
+                    spellCheck={false}
+                  />
+                  <button
+                    className="cx-btn cx-btn--ghost cx-btn--small"
+                    type="submit"
+                    disabled={!payee.trim()}
                   >
-                    <input
-                      className="cx-input"
-                      value={payee}
-                      placeholder="vendor id or wallet address"
-                      aria-label="Vendor id or wallet address"
-                      onChange={(event) => setPayee(event.target.value)}
-                      spellCheck={false}
-                    />
-                    <button
-                      className="cx-btn cx-btn--ghost cx-btn--small"
-                      type="submit"
-                      disabled={!payee.trim()}
-                    >
-                      <Plus size={14} weight="regular" aria-hidden="true" />
-                      Add
-                    </button>
-                  </form>
-                )}
+                    <Plus size={14} weight="regular" aria-hidden="true" />
+                    Add
+                  </button>
+                </form>
                 <span className="cx-payees-hint">
                   Your agent can only pay these. Leave it empty to allow any vendor.
                 </span>
@@ -247,24 +233,7 @@ const { output, receipt } = await paid.json();`;
             </div>
           </dl>
 
-          {!readOnly && (
-            <div className="cx-share">
-              <div className="cx-share-line">
-                <span className="cx-share-label">
-                  Console link — full control, keep it private
-                </span>
-                <CopyButton value={ownerUrl} label="Copy console link" />
-              </div>
-              <div className="cx-share-line">
-                <span className="cx-share-label">
-                  Read-only link — safe to share, cannot spend or edit
-                </span>
-                <CopyButton value={viewUrl} label="Copy read-only link" />
-              </div>
-            </div>
-          )}
-
-          {!readOnly && onFund && (
+          {onFund && (
             <div className="cx-stack">
               <div className="cx-actions cx-actions--compact">
                 <button
@@ -286,117 +255,101 @@ const { output, receipt } = await paid.json();`;
         </div>
 
         <div className="cx-agent-col cx-agent-col--connect">
-          {readOnly ? (
-            <>
-              <h3 className="cx-agent-subtitle">Connecting a runtime</h3>
-              <p className="cx-note">
-                This is a read-only view of one agent. It was opened with a view key, so it can see
-                the balance, the limits and every record — and it cannot spend, change limits, read
-                the agent&apos;s token, or see any other agent on this machine. Ask the owner for
-                the console link if you need to drive the agent.
-              </p>
-            </>
-          ) : (
-            /*
-              The tablist is a sibling of the tabpanel, never inside it: a panel
-              that owns its own tabs cannot describe which panel it is.
-            */
-            <div className="cx-agent-connect">
-              <div
-                className="cx-seg"
-                role="tablist"
-                aria-label="How to connect your agent"
-                onKeyDown={onTabKeyDown}
+          <div className="cx-agent-connect">
+            <div
+              className="cx-seg"
+              role="tablist"
+              aria-label="How to connect your agent"
+              onKeyDown={onTabKeyDown}
+            >
+              <button
+                type="button"
+                role="tab"
+                id="agent-tab-prompt"
+                aria-controls="agent-wire-panel"
+                aria-selected={tab === 'prompt'}
+                tabIndex={tab === 'prompt' ? 0 : -1}
+                ref={(node) => {
+                  tabRefs.current.prompt = node;
+                }}
+                className="cx-seg-btn"
+                onClick={() => setTab('prompt')}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  id="agent-tab-prompt"
-                  aria-controls="agent-wire-panel"
-                  aria-selected={tab === 'prompt'}
-                  tabIndex={tab === 'prompt' ? 0 : -1}
-                  ref={(node) => {
-                    tabRefs.current.prompt = node;
-                  }}
-                  className="cx-seg-btn"
-                  onClick={() => setTab('prompt')}
-                >
-                  Paste a prompt
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="agent-tab-config"
-                  aria-controls="agent-wire-panel"
-                  aria-selected={tab === 'config'}
-                  tabIndex={tab === 'config' ? 0 : -1}
-                  ref={(node) => {
-                    tabRefs.current.config = node;
-                  }}
-                  className="cx-seg-btn"
-                  onClick={() => setTab('config')}
-                >
-                  MCP config
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="agent-tab-http"
-                  aria-controls="agent-wire-panel"
-                  aria-selected={tab === 'http'}
-                  tabIndex={tab === 'http' ? 0 : -1}
-                  ref={(node) => {
-                    tabRefs.current.http = node;
-                  }}
-                  className="cx-seg-btn"
-                  onClick={() => setTab('http')}
-                >
-                  Raw HTTP
-                </button>
-              </div>
-
-              <div role="tabpanel" id="agent-wire-panel" aria-labelledby={`agent-tab-${tab}`}>
-                <div className="cx-code-head">
-                  <span className="cx-code-label">{formatLabel}</span>
-                  <CopyButton value={active} label="Copy block" text="Copy" />
-                </div>
-                <pre className="cx-code">{active}</pre>
-
-                {tab === 'prompt' && (
-                  <p className="cx-note">
-                    Give this to Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness, or any tool-capable agent. There is
-                    nothing to install: the tools are served over HTTP from this deployment, and
-                    your agent token is the only credential. It exposes{' '}
-                    <span className="cx-mono">buy_signals</span>,{' '}
-                    <span className="cx-mono">buy_notes</span>,{' '}
-                    <span className="cx-mono">buy_brief</span> and{' '}
-                    <span className="cx-mono">agent_status</span> — the 402 handshake happens inside
-                    the server, so your agent just sees a tool result and a receipt. If your client
-                    only speaks stdio,{' '}
-                    <a href="/stipend-mcp.mjs" download>
-                      download the single-file server
-                    </a>{' '}
-                    instead.
-                  </p>
-                )}
-                {tab === 'config' && (
-                  <p className="cx-note">
-                    Paste into the client&apos;s MCP config. This is a remote server: no command, no
-                    path, no package to install. The bearer token authorises spending from this
-                    wallet only.
-                  </p>
-                )}
-                {tab === 'http' && (
-                  <p className="cx-note">
-                    If you would rather not use MCP, this is the same handshake over plain HTTP.
-                    Replace <span className="cx-mono">TOKEN</span> with the API token on the left.
-                    Your model provider key never goes anywhere near this — this token only
-                    authorises spending from this wallet, inside the caps.
-                  </p>
-                )}
-              </div>
+                Paste a prompt
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-tab-config"
+                aria-controls="agent-wire-panel"
+                aria-selected={tab === 'config'}
+                tabIndex={tab === 'config' ? 0 : -1}
+                ref={(node) => {
+                  tabRefs.current.config = node;
+                }}
+                className="cx-seg-btn"
+                onClick={() => setTab('config')}
+              >
+                MCP config
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-tab-http"
+                aria-controls="agent-wire-panel"
+                aria-selected={tab === 'http'}
+                tabIndex={tab === 'http' ? 0 : -1}
+                ref={(node) => {
+                  tabRefs.current.http = node;
+                }}
+                className="cx-seg-btn"
+                onClick={() => setTab('http')}
+              >
+                Raw HTTP
+              </button>
             </div>
-          )}
+
+            <div role="tabpanel" id="agent-wire-panel" aria-labelledby={`agent-tab-${tab}`}>
+              <div className="cx-code-head">
+                <span className="cx-code-label">{formatLabel}</span>
+                <CopyButton value={active} label="Copy block" text="Copy" />
+              </div>
+              <pre className="cx-code">{active}</pre>
+
+              {tab === 'prompt' && (
+                <p className="cx-note">
+                  Give this to Claude Code, Cursor, Antigravity, OpenCode, DeepSeek Harness, or any tool-capable agent. There is
+                  nothing to install: the tools are served over HTTP from this deployment, and
+                  your agent token is the only credential. It exposes{' '}
+                  <span className="cx-mono">buy_signals</span>,{' '}
+                  <span className="cx-mono">buy_notes</span>,{' '}
+                  <span className="cx-mono">buy_brief</span> and{' '}
+                  <span className="cx-mono">agent_status</span> — the 402 handshake happens inside
+                  the server, so your agent just sees a tool result and a receipt. If your client
+                  only speaks stdio,{' '}
+                  <a href="/stipend-mcp.mjs" download>
+                    download the single-file server
+                  </a>{' '}
+                  instead.
+                </p>
+              )}
+              {tab === 'config' && (
+                <p className="cx-note">
+                  Paste into the client&apos;s MCP config. This is a remote server: no command, no
+                  path, no package to install. The bearer token authorises spending from this
+                  wallet only.
+                </p>
+              )}
+              {tab === 'http' && (
+                <p className="cx-note">
+                  If you would rather not use MCP, this is the same handshake over plain HTTP.
+                  Replace <span className="cx-mono">TOKEN</span> with the API token on the left.
+                  Your model provider key never goes anywhere near this — this token only
+                  authorises spending from this wallet, inside the caps.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </section>

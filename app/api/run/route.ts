@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listRuns, startRun } from '@/lib/agent';
 import { canMutate } from '@/lib/agents';
+import { privyConfigured, verifyPrivyRequest } from '@/lib/privy';
 
 export const dynamic = 'force-dynamic';
 // The pipeline settles three payments and makes two model calls in one request.
@@ -21,11 +22,6 @@ export async function GET(request: Request) {
 
 /**
  * Starts a run and streams its progress as newline-delimited JSON.
- *
- * The work happens inside this request — a serverless host kills background work
- * when the response ends — so the response *is* the progress channel. Every step
- * arrives the moment it changes, which is what makes a ten-second run feel like
- * something happening rather than a spinner.
  */
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
@@ -36,12 +32,18 @@ export async function POST(request: Request) {
     );
   }
 
-  if (parsed.data.agentId && !(await canMutate(request, parsed.data.agentId))) {
-    return NextResponse.json({ error: 'that key does not belong to this agent' }, { status: 403 });
+  const fixture = process.env.STIPEND_FIXTURE === '1';
+  if (!fixture) {
+    if (parsed.data.agentId) {
+      if (!(await canMutate(request, parsed.data.agentId))) {
+        return NextResponse.json({ error: 'unauthorized for this agent' }, { status: 403 });
+      }
+    } else if (privyConfigured() && !(await verifyPrivyRequest(request))) {
+      return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    }
   }
 
   const origin = new URL(request.url).origin;
-  const fixture = process.env.STIPEND_FIXTURE === '1';
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({

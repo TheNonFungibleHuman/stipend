@@ -1,32 +1,24 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { DEFAULT_POLICY, type Policy } from './config';
 import { readDocument, writeDocument } from './persist';
+import { privyConfigured, verifyPrivyRequest } from './privy';
 
 /**
- * Agents are first-class records, not a hardcoded keypair. Creating one is the
- * first thing a user does, so it has to be real: a fresh keypair, its own
- * policy, its own API token, its own ledger.
- *
- * The secret key is held by this server for the scope of the demo. In
- * production that key would live in the caller's infrastructure; the API token
- * below is what a real deployment would hand the agent instead.
+ * Agents are first-class records tied to a user identity (`ownerUserId`, a Privy
+ * DID). Creating one generates a fresh Solana keypair, its own spending policy,
+ * its own machine-to-machine API token (`stp_...`), and its own ledger.
  */
 export interface AgentRecord {
   id: string;
   name: string;
+  /** Privy DID (`did:privy:...`) of the user who owns this agent. Absent on demo agents. */
+  ownerUserId?: string;
   /** Base58 secret key. Server-side only — never sent to the browser. */
   secret: string;
-  /** Bearer token the agent presents when it asks for data, and the owner's console key. */
+  /** Bearer token the agent presents over MCP or HTTP when paying for tools. */
   token: string;
-  /**
-   * A second, weaker key: it opens this agent's dashboard read-only and can do
-   * nothing else. Sharing a dashboard must never hand over the key that spends.
-   */
-  viewToken: string;
   policy: Policy;
   createdAt: string;
   demo?: boolean;
@@ -35,9 +27,9 @@ export interface AgentRecord {
 export interface PublicAgent {
   id: string;
   name: string;
+  ownerUserId?: string;
   address: string;
   token: string;
-  viewToken: string;
   policy: Policy;
   createdAt: string;
   demo: boolean;
@@ -50,20 +42,9 @@ const globalForAgents = globalThis as unknown as {
   __stipendAgentsLock?: Promise<unknown>;
 };
 
-
 async function readAgents(): Promise<AgentRecord[]> {
   const stored = await readDocument<{ agents?: AgentRecord[] }>('agents', {});
-  const records = Array.isArray(stored.agents) ? stored.agents : [];
-  // Records written before view tokens existed still need a share key.
-  let migrated = false;
-  for (const record of records) {
-    if (!record.viewToken) {
-      record.viewToken = `stp_view_${randomBytes(18).toString('base64url')}`;
-      migrated = true;
-    }
-  }
-  if (migrated) await writeDocument('agents', { agents: records });
-  return records;
+  return Array.isArray(stored.agents) ? stored.agents : [];
 }
 
 export async function allAgents(): Promise<AgentRecord[]> {
@@ -91,9 +72,9 @@ export function toPublic(record: AgentRecord, tokensRaw?: number): PublicAgent {
   return {
     id: record.id,
     name: record.name,
+    ownerUserId: record.ownerUserId,
     address: addressOf(record),
     token: record.token,
-    viewToken: record.viewToken,
     policy: record.policy,
     createdAt: record.createdAt,
     demo: record.demo === true,
@@ -101,14 +82,12 @@ export function toPublic(record: AgentRecord, tokensRaw?: number): PublicAgent {
   };
 }
 
-/** An agent without its keys. The only shape a list endpoint may hand out. */
-export type RedactedAgent = Omit<PublicAgent, 'token' | 'viewToken'>;
+/** An agent without its MCP key. Safe for list or read endpoints. */
+export type RedactedAgent = Omit<PublicAgent, 'token'>;
 
 export function toPublicRedacted(record: AgentRecord, tokensRaw?: number): RedactedAgent {
-  // Derived from toPublic so the two shapes cannot drift.
-  const { token, viewToken, ...safe } = toPublic(record, tokensRaw);
+  const { token, ...safe } = toPublic(record, tokensRaw);
   void token;
-  void viewToken;
   return safe;
 }
 
@@ -123,13 +102,43 @@ async function withLock<T>(fn: () => Promise<T>): Promise<T> {
 export async function getAgent(id: string): Promise<AgentRecord | undefined> {
   const found = (await allAgents()).find((agent) => agent.id === id);
   if (found) return found;
-  // A miss is not proof of absence: another instance may have written this agent
-  // after this process cached the list. Re-read once before saying no.
   return (await refreshAgents()).find((agent) => agent.id === id);
+}
+
+/**
+ * Legacy personal agents created before user auth existed have no `ownerUserId`.
+ * Claim them for the signed-in user on first load so existing agents keep showing.
+ */
+export async function claimUnownedAgents(userId: string): Promise<AgentRecord[]> {
+  return withLock(async () => {
+    const agents = await allAgents();
+    let changed = false;
+    const updated = agents.map((agent) => {
+      if (!agent.demo && !agent.ownerUserId) {
+        changed = true;
+        return { ...agent, ownerUserId: userId };
+      }
+      return agent;
+    });
+    if (changed) {
+      await writeDocument('agents', { agents: updated });
+      globalForAgents.__stipendAgents = updated;
+    }
+    return updated;
+  });
+}
+
+/** Returns all agents owned by `userId` plus the shared demo sandbox agent. */
+export async function agentsForUser(userId: string): Promise<AgentRecord[]> {
+  const agents = await claimUnownedAgents(userId);
+  const owned = agents.filter((agent) => !agent.demo && agent.ownerUserId === userId);
+  const demo = agents.find((agent) => agent.demo) ?? (await ensureDemoAgent());
+  return [...owned, demo];
 }
 
 export async function createAgent(input: {
   name: string;
+  ownerUserId?: string;
   policy?: Partial<Policy>;
   demo?: boolean;
 }): Promise<AgentRecord> {
@@ -138,9 +147,9 @@ export async function createAgent(input: {
     const record: AgentRecord = {
       id: randomUUID().slice(0, 8),
       name: input.name.trim().slice(0, 40) || 'Untitled agent',
+      ownerUserId: input.ownerUserId,
       secret: bs58.encode(Keypair.generate().secretKey),
       token: `stp_${randomBytes(18).toString('base64url')}`,
-      viewToken: `stp_view_${randomBytes(18).toString('base64url')}`,
       policy: {
         perCallCap: input.policy?.perCallCap ?? DEFAULT_POLICY.perCallCap,
         dailyCap: input.policy?.dailyCap ?? DEFAULT_POLICY.dailyCap,
@@ -150,8 +159,6 @@ export async function createAgent(input: {
       demo: input.demo,
     };
     await writeDocument('agents', { agents: [...agents, record] });
-    // Keep the cache in step with the store, or the very next request on this
-    // instance cannot find the agent it just created.
     globalForAgents.__stipendAgents = [...agents, record];
     return record;
   });
@@ -173,7 +180,7 @@ export async function setPolicy(id: string, patch: Partial<Policy>): Promise<Pol
   });
 }
 
-/** The demo agent exists so a visitor can see the machine work before signing up. */
+/** The demo agent exists so a visitor can see the machine work immediately after signing in. */
 export async function ensureDemoAgent(): Promise<AgentRecord> {
   const agents = await allAgents();
   const existing = agents.find((agent) => agent.demo);
@@ -181,7 +188,8 @@ export async function ensureDemoAgent(): Promise<AgentRecord> {
   return createAgent({ name: 'Atlas (demo)', demo: true });
 }
 
-export async function pickAgent(id?: string | null): Promise<AgentRecord> {  if (id) {
+export async function pickAgent(id?: string | null): Promise<AgentRecord> {
+  if (id) {
     const found = await getAgent(id);
     if (found) return found;
   }
@@ -193,43 +201,34 @@ export function publicKeyOf(record: AgentRecord): PublicKey {
   return keypairFor(record).publicKey;
 }
 
-/** The vendor side resolves a caller from the token the agent presents. */
+/** The vendor/MCP side resolves a caller from the Bearer token the agent presents. */
 export async function agentByToken(token: string): Promise<AgentRecord | undefined> {
-  // Shape first: a garbage token is rejected without a store read, so an
-  // unauthenticated caller cannot turn every request into a database hit.
   if (!/^stp_[A-Za-z0-9_-]{20,}$/.test(token) || token.startsWith('stp_view_')) return undefined;
   const found = (await allAgents()).find((agent) => agent.token === token);
   if (found) return found;
-  // A miss is not proof of absence: another instance may have created this agent
-  // after this process cached the list, which made a fresh agent's key 403 until
-  // something else repopulated the cache.
   return (await refreshAgents()).find((agent) => agent.token === token);
 }
 
-/** A view token opens exactly one dashboard and can do nothing else. */
-export async function agentByViewToken(token: string): Promise<AgentRecord | undefined> {
-  if (!/^stp_view_[A-Za-z0-9_-]{16,}$/.test(token)) return undefined;
-  const found = (await allAgents()).find((agent) => agent.viewToken === token);
-  if (found) return found;
-  return (await refreshAgents()).find((agent) => agent.viewToken === token);
-}
-
 /**
- * Mutations carry the owner's key when they come from a keyed console link, so
- * one operator's link can never edit another agent. A request without the header
- * is the local operator on their own machine.
- */
-/**
- * Only the owner key may change an agent. The demo agent is the exception: it is
- * a public sandbox, so anyone may run it or top it up. A personal agent is not
- * public — its id appears in share links, so an id alone must never be enough.
+ * Only the authenticated owner (via Privy session) or the agent's own MCP token
+ * may mutate an agent. The demo agent is mutable by any authenticated user.
  */
 export async function canMutate(request: Request, agentId: string): Promise<boolean> {
+  const target = await getAgent(agentId);
+  if (!target) return false;
+
+  const auth = await verifyPrivyRequest(request);
+  if (auth) {
+    if (target.demo) return true;
+    if (!target.ownerUserId || target.ownerUserId === auth.userId) return true;
+    return false;
+  }
+
   const token = request.headers.get('x-agent-token');
   if (token) {
     const owner = await agentByToken(token);
     return Boolean(owner && owner.id === agentId);
   }
-  const target = await getAgent(agentId);
-  return target?.demo === true;
+
+  return !privyConfigured() && target.demo === true;
 }

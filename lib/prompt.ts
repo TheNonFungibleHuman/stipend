@@ -12,15 +12,15 @@ export function mcpUrl(origin: string): string {
 
 export function agentPrompt(input: { origin: string; token: string }): string {
   const url = mcpUrl(input.origin);
-  return `Connect to Stipend, a paid research service, then use it to buy data for me.
+  return `Connect to Stipend, my prepaid tool allowance on Solana, then use its paid tools within my budget.
 
 1. Add this as a tool server in your MCP settings:
      URL:    ${url}
      Header: Authorization: Bearer ${input.token}
 
-2. You will get four tools: agent_status, buy_signals, buy_notes, buy_brief.
+2. You will get four sandbox tools: agent_status, buy_signals, buy_notes, buy_brief.
 3. Call agent_status first so you know my remaining budget.
-4. Every purchase costs a few cents from my Stipend wallet, not from a card.
+4. Every purchase costs a few cents out of my prepaid Stipend allowance.
    If a purchase is refused, stop and tell me the reason. Do not retry it.
 5. After buying, tell me what it cost and give me the receipt link.`;
 }

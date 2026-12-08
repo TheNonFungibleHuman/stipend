@@ -94,10 +94,12 @@ export async function POST(request: Request) {
   try {
     const token = tokenFrom(request);
     const agent = token ? await agentByToken(token) : undefined;
+    const origin = new URL(request.url).origin;
     const context: ToolContext = {
       agentId: agent?.id,
       token,
-      api: apiFor(new URL(request.url).origin, token),
+      origin,
+      api: apiFor(origin, token),
       memo: storeMemo,
       session: storeSession,
     };
