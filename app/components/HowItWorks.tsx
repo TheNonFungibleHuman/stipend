@@ -1,40 +1,38 @@
-import { ProtocolDiagram } from './ProtocolDiagram';
+import { CoinGaugeFigure } from './CoinGaugeFigure';
 
 /**
- * Section 5. The plain-language layer: the mechanism is unusual, so the page
- * states it in three sentences before anyone has to read a header key.
+ * Section 5. Plain-English MCP setup paired with the frameless Coin-Gauge
+ * Escapement showing per-call cap enforcement and receipt logging.
  */
 export function HowItWorks() {
   return (
-    <section className="how-section" id="how-it-works" aria-label="How a payment works">
+    <section className="how-section" id="how-it-works" aria-label="How Stipend works">
       <div className="container how-inner">
-        <h2 className="heading-2 how-title">
-          How a four-cent purchase settles in a tenth of a second
-        </h2>
+        <h2 className="heading-2 how-title">Connect once over MCP. Every call capped.</h2>
 
-        <ProtocolDiagram className="how-diagram" />
+        <CoinGaugeFigure />
 
         <div className="how-grid">
           <div className="how-step">
-            <h3 className="how-step__title">Agent hits 402</h3>
+            <h3 className="how-step__title">Add to your MCP config</h3>
             <p className="how-step__body">
-              It calls a paid endpoint and gets back{' '}
-              <span className="mono">402 Payment Required</span> with a price: four cents.
+              Create an allowance, set your per-call and daily caps, and drop the generated MCP
+              config (<span className="mono">url</span> + Bearer token) into Claude Code, Cursor, or
+              OpenCode. Nothing to install.
             </p>
           </div>
           <div className="how-step">
-            <h3 className="how-step__title">Policy checks budget before signing</h3>
+            <h3 className="how-step__title">Checked before every cent moves</h3>
             <p className="how-step__body">
-              Per-call cap, daily budget and payee allowlist are checked between the quote and the
-              signature. A refused call never builds a signature, so there is nothing to leak and
-              nothing to reverse.
+              Per-call cap, daily limit, allowed tools, and a 120-second duplicate guard run before
+              any charge settles. A runaway loop or oversized call stops at $0.
             </p>
           </div>
           <div className="how-step">
-            <h3 className="how-step__title">Solana settles and seller verifies chain</h3>
+            <h3 className="how-step__title">Live ledger and instant pause</h3>
             <p className="how-step__body">
-              One transfer settles in about 0.1s. The seller reads the balance straight off chain
-              before it returns a byte, so the receipt is the payment.
+              Every call lands in one receipt table with exact cost, tool, and timestamp. Flip Pause
+              anytime in the console to freeze spending immediately.
             </p>
           </div>
         </div>

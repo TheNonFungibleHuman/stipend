@@ -2534,3 +2534,157 @@
     will-change: auto;
   }
 }
+
+
+/* ---- Coin-Gauge Frameless Editorial Figure ----------------------------- */
+
+:root,
+:root[data-theme='light'] {
+  --cg-base-top: #e8e5dc;
+  --cg-base-left: #dcd8cd;
+  --cg-base-right: #cfc9bc;
+  --cg-foot: #bdb6a6;
+  --cg-track: #f1efe9;
+  --cg-reject-well: rgba(185, 28, 28, 0.06);
+  --cg-top: #efede6;
+  --cg-left: #e0dcd1;
+  --cg-right: #d2cdc0;
+  --cg-arch-top: #f7f5ef;
+  --cg-stroke: rgba(17, 18, 16, 0.22);
+  --cg-stroke-strong: rgba(17, 18, 16, 0.34);
+  --cg-coin-ok-top: #f7f6f2;
+  --cg-coin-ok-side: #dfeadf;
+  --cg-coin-bad-top: #fdf3f0;
+  --cg-coin-bad-side: #f4d8cf;
+  --cg-bar-top: #22c55e;
+  --cg-bar-left: #166534;
+  --cg-bar-right: #14532d;
+}
+
+:root[data-theme='dark'] {
+  --cg-base-top: #1a1e1c;
+  --cg-base-left: #131615;
+  --cg-base-right: #0e1110;
+  --cg-foot: #0a0c0b;
+  --cg-track: #101312;
+  --cg-reject-well: rgba(232, 76, 30, 0.08);
+  --cg-top: #242826;
+  --cg-left: #191d1b;
+  --cg-right: #121514;
+  --cg-arch-top: #2c312e;
+  --cg-stroke: rgba(245, 244, 240, 0.16);
+  --cg-stroke-strong: rgba(245, 244, 240, 0.28);
+  --cg-coin-ok-top: #1c221f;
+  --cg-coin-ok-side: #15211a;
+  --cg-coin-bad-top: #281512;
+  --cg-coin-bad-side: #3a1912;
+  --cg-bar-top: #4ade80;
+  --cg-bar-left: #1e5635;
+  --cg-bar-right: #143d25;
+}
+
+.coin-gauge-open {
+  width: 100%;
+  margin: 40px 0 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.coin-gauge-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 410px;
+}
+
+.coin-gauge-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 0 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--page-hairline);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.coin-gauge-caption__left,
+.coin-gauge-caption__right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.coin-gauge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.coin-gauge-dot--settled {
+  background: var(--page-status-settled);
+}
+
+.coin-gauge-dot--blocked {
+  background: var(--accent);
+}
+
+.coin-gauge-tool {
+  color: var(--page-ink);
+  font-weight: 500;
+}
+
+.coin-gauge-status--settled {
+  color: var(--page-status-settled);
+}
+
+.coin-gauge-status--blocked {
+  color: var(--page-status-refused);
+}
+
+.coin-gauge-spent {
+  color: var(--page-ink-muted);
+}
+
+.coin-gauge-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.coin-gauge-steps span {
+  width: 14px;
+  height: 2px;
+  background: var(--page-hairline);
+  transition: background-color 240ms ease;
+}
+
+.coin-gauge-steps span.is-active {
+  background: var(--accent);
+}
+
+
+.manifold-open {
+  margin-top: 48px;
+}
+
+.manifold-svg,
+.balance-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 365px;
+}
+
+.balance-open {
+  width: 100%;
+  margin: 36px 0 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}

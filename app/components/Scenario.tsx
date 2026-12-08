@@ -8,26 +8,26 @@ type Line = {
 
 const LINES: Line[] = [
   {
-    title: 'Live search for this week’s chatter',
-    normally: 'Normally: account + monthly plan',
+    title: 'Semantic web search',
+    normally: 'Normally: separate API key + billing dashboard',
     price: '$0.02',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'One rendered page from a JS pricing site',
-    normally: 'Normally: headless browser seat minimum',
+    title: 'Rendered JS pricing page',
+    normally: 'Normally: separate scraper account + expiring credits',
     price: '$0.03',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'Vision pass over a competitor’s PDF sheet',
-    normally: 'Normally: per-seat plan with floor',
+    title: 'Vision pass over a competitor’s PDF',
+    normally: 'Normally: separate document API + monthly tier',
     price: '$0.05',
     status: 'SETTLED · 0.1s',
   },
   {
-    title: 'The memo written by your own model',
-    normally: 'Billed by DeepSeek / OpenAI / Anthropic as usual',
+    title: 'The brief written by your own model',
+    normally: 'Billed by Claude / OpenAI / DeepSeek as usual',
     price: 'Untouched',
     status: 'BYPASS',
     bypass: true,
@@ -35,38 +35,37 @@ const LINES: Line[] = [
 ];
 
 /**
- * Section 4. The question this answers: what is the agent actually buying? Not
- * one big API — four small things from four vendors, three of which will not
- * sell a single call. The fourth is the model invoice, and Stipend leaves it be.
+ * Section 4. Concrete builder workflow: one research task calling three paid
+ * tools from a single capped allowance, while leaving your LLM bill untouched.
  */
 export function Scenario() {
   return (
-    <section className="scenario-section" aria-label="A real task, bought piece by piece">
+    <section className="scenario-section" aria-label="One research task, three tools, ten cents">
       <div className="container scenario-grid">
         <div className="scenario-thesis">
-          <h2 className="heading-1">A launch memo, bought piece by piece</h2>
+          <h2 className="heading-1">One research task. Three tools. Ten cents.</h2>
           <p className="scenario-lede">
-            Your agent is asked to write a launch memo. It does not need one big API. It needs four
-            small things from four different vendors — and three of them would normally want an
-            account, a card on file and a plan you cannot cancel per call.
+            Ask your agent to write a competitor brief. It needs semantic search, a rendered JS
+            page, and a PDF pass — normally three separate API keys with no shared budget. With
+            Stipend, all three draw from one capped allowance.
           </p>
 
           <div className="scenario-callout">
-            <p className="scenario-callout__title">Your model invoice is untouched.</p>
+            <p className="scenario-callout__title">Your model bill stays untouched.</p>
             <p className="scenario-callout__body">
-              DeepSeek, OpenAI and Anthropic already bill per token, and already let you cap usage.
-              Stipend is not trying to sit between you and them. It sits below: it pays the vendors
-              that will not sell a single call, and it keeps one budget across all of them.
+              Keep using your own Claude, OpenAI, or DeepSeek account as usual. Stipend only sits in
+              front of the paid tools your agent calls along the way, keeping one hard cap across
+              all of them.
             </p>
           </div>
         </div>
 
         <div className="receipt-ledger">
           <div className="receipt-head">
-            <span className="receipt-head__title">Launch memo</span>
-            <span className="receipt-head__meta">Three purchases, one bypass</span>
+            <span className="receipt-head__title">Competitor brief</span>
+            <span className="receipt-head__meta">Three tool calls, one bypass</span>
           </div>
-          <ol className="receipt-rows" aria-label="Launch memo receipt">
+          <ol className="receipt-rows" aria-label="Competitor brief receipt">
             {LINES.map((line, index) => (
               <li className="receipt-row" key={line.title}>
                 <span className="receipt-index tabular">{String(index + 1).padStart(2, '0')}</span>
